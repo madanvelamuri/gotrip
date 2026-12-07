@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import LocationInput from "../components/LocationInput";
+import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, UserRound, ShieldCheck, LogOut, CarFront, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles } from "lucide-react";
 
 function getStoredUser() {
   try {
@@ -250,33 +251,33 @@ export default function Dashboard() {
   const upiQrString = `upi://pay?pa=8465826241-3@ybl&pn=GoTrip&am=${advanceAmount}&cu=INR`;
 
   return (
-    <div style={styles.dashboardPage}>
-      <header style={styles.dashboardNav}>
-        <div style={styles.navContainer}>
-          <strong style={styles.navLogo} onClick={() => navigate("/")}>Go<span style={styles.logoSpan}>Trip</span></strong>
+    <div className="dashboard-page" style={styles.dashboardPage}>
+      <header className="dashboard-header" style={styles.dashboardNav}>
+        <div className="dashboard-nav-container" style={styles.navContainer}>
+          <strong className="dashboard-brand" style={styles.navLogo} onClick={() => navigate("/")}><span className="dashboard-brand-mark"><CarFront size={20} strokeWidth={2.7} /></span>Go<span style={styles.logoSpan}>Trip</span></strong>
           <div style={styles.navRight}>
-            <div style={styles.userBadge}><span>👤</span><span style={styles.welcomeText}>{user?.name || "User"}</span></div>
-            <button type="button" style={styles.navButton} onClick={() => setShowNotificationsModal(true)}>
-              🔔 Alerts {notifications.some(n => !n.is_read) && <span style={styles.notificationBadge}>{notifications.filter(n => !n.is_read).length}</span>}
+            <div className="dashboard-user-badge" style={styles.userBadge}><UserRound size={15} /><span style={styles.welcomeText}>{user?.name || "User"}</span></div>
+            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowNotificationsModal(true)}>
+              <Bell size={14} /> Alerts {notifications.some(n => !n.is_read) && <span style={styles.notificationBadge}>{notifications.filter(n => !n.is_read).length}</span>}
             </button>
-            <button type="button" style={styles.navButton} onClick={() => setShowContactModal(true)}>📞 Contact</button>
-            <button type="button" style={styles.navButton} onClick={() => setShowInstructionsModal(true)}>📋 Guidelines</button>
-            <button type="button" style={styles.navButton} onClick={() => setShowSupportModal(true)}>🎧 Support</button>
-            <button type="button" style={styles.navButton} onClick={() => setShowFeedbackModal(true)}>⭐ Feedback</button>
-            <button type="button" style={styles.navButton} onClick={() => navigate("/bookings")}>My Bookings</button>
-            <button type="button" style={styles.navButton} onClick={() => navigate("/profile")}>Profile</button>
-            {user?.role === "admin" && <button type="button" style={styles.adminButton} onClick={() => navigate("/admin")}>Admin Panel</button>}
-            <button type="button" style={styles.logoutButton} onClick={logout}>Logout</button>
+            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowContactModal(true)}><Phone size={14} /> Contact</button>
+            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowInstructionsModal(true)}><ClipboardList size={14} /> Guidelines</button>
+            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowSupportModal(true)}><Headphones size={14} /> Support</button>
+            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowFeedbackModal(true)}><Star size={14} /> Feedback</button>
+            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => navigate("/bookings")}><CalendarDays size={14} /> My Bookings</button>
+            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => navigate("/profile")}><UserRound size={14} /> Profile</button>
+            {user?.role === "admin" && <button className="dashboard-nav-action" type="button" style={styles.adminButton} onClick={() => navigate("/admin")}>Admin Panel</button>}
+            <button className="dashboard-nav-action dashboard-logout" type="button" style={styles.logoutButton} onClick={logout}><LogOut size={14} /> Logout</button>
           </div>
         </div>
       </header>
 
-      <div style={styles.heroSection}>
-        <div style={styles.heroContentContainer}>
-          <div style={styles.heroHeadingWrapper}>
-            <span style={styles.eyebrow}>✨ PREMIUM CABS & RENTALS</span>
-            <h1 style={styles.h1}>Where are you travelling?</h1>
-            <p style={styles.heroSubtitle}>Experience safe, comfortable, and transparent outstation and local city rides.</p>
+      <div className="dashboard-hero" style={styles.heroSection}>
+        <div className="dashboard-hero-container" style={styles.heroContentContainer}>
+          <div className="dashboard-hero-heading" style={styles.heroHeadingWrapper}>
+            <span className="dashboard-eyebrow" style={styles.eyebrow}><Sparkles size={14} /> PREMIUM CABS & RENTALS</span>
+            <h1 className="dashboard-title" style={styles.h1}>Where are you travelling?</h1>
+            <p className="dashboard-subtitle" style={styles.heroSubtitle}>A smoother ride starts with a simple plan. Choose your trip and find the right car.</p>
           </div>
 
           <div className="dashboard-booking-card" style={styles.bookingBox}>
@@ -289,19 +290,19 @@ export default function Dashboard() {
               </button>
             </div>
 
-            <form style={styles.routeForm} onSubmit={searchRoute}>
-              <div style={styles.inputsGrid}>
-                <div style={styles.inputGroupWrapper}>
+            <form className="dashboard-route-form" style={styles.routeForm} onSubmit={searchRoute}>
+              <div className="dashboard-inputs-grid" style={styles.inputsGrid}>
+                <div className="dashboard-field" style={styles.inputGroupWrapper}>
                   <label style={styles.fieldLabel}>{tripType === "outstation" ? "Pickup Location" : "City / Pickup Area"}</label>
                   <LocationInput value={from} onChange={setFrom} placeholder="Enter pickup city" currentLocationOnly={true} showCurrentLocation={true} />
                 </div>
                 {tripType === "outstation" ? (
-                  <div style={styles.inputGroupWrapper}>
+                  <div className="dashboard-field" style={styles.inputGroupWrapper}>
                     <label style={styles.fieldLabel}>Destination Location</label>
                     <LocationInput value={to} onChange={setTo} placeholder="Enter destination city" showCurrentLocation={false} />
                   </div>
                 ) : (
-                  <div style={styles.inputGroupWrapper}>
+                  <div className="dashboard-field" style={styles.inputGroupWrapper}>
                     <label style={styles.fieldLabel}>Select Rental Package</label>
                     <select style={styles.selectPackageDropdown} value={localPackage} onChange={(e) => setLocalPackage(e.target.value)}>
                       <option value="4_40">4 Hours / 40 KM Package</option>
@@ -319,27 +320,32 @@ export default function Dashboard() {
             </form>
 
             {searched && (
-              <div style={styles.dateSection}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-                  <div><label style={styles.dateLabel}>📅 Select Travel Date</label><input type="date" min={today} value={travelDate} onChange={(e) => setTravelDate(e.target.value)} style={styles.dateInput} /></div>
-                  <div><label style={styles.dateLabel}>⏰ Pickup Time</label><input type="time" value={tripTime} onChange={(e) => setTripTime(e.target.value)} style={styles.dateInput} /></div>
+              <div className="dashboard-date-section" style={styles.dateSection}>
+                <div className="dashboard-date-fields" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                  <div><label style={styles.dateLabel}><CalendarDays size={14} /> Select Travel Date</label><input type="date" min={today} value={travelDate} onChange={(e) => setTravelDate(e.target.value)} style={styles.dateInput} /></div>
+                  <div><label style={styles.dateLabel}><Clock3 size={14} /> Pickup Time</label><input type="time" value={tripTime} onChange={(e) => setTripTime(e.target.value)} style={styles.dateInput} /></div>
                 </div>
               </div>
             )}
           </div>
+          <div className="dashboard-trust-row" aria-label="GoTrip service highlights">
+            <span><ShieldCheck size={17} /><strong>Thoughtful travel</strong><small>Plan with confidence</small></span>
+            <span><BadgeCheck size={17} /><strong>Clear fare estimates</strong><small>See pricing before booking</small></span>
+            <span><LifeBuoy size={17} /><strong>Support when needed</strong><small>Help is within reach</small></span>
+          </div>
         </div>
       </div>
 
-      <main style={styles.dashboardMain}>
+      <main className="dashboard-main" style={styles.dashboardMain}>
         {searched && (
           <section className="dashboard-results-enter" style={styles.resultsSection}>
-            <div style={styles.routeSummary}>
-              <div style={styles.routePoints}>
-                <span style={styles.routePointLabel}>{tripType === "outstation" ? "Selected Route:" : "Rental Package:"}</span>
-                <strong style={styles.routePoint}>{from}</strong>
-                {tripType === "outstation" && <><span>→</span><strong style={styles.routePoint}>{to}</strong></>}
+            <div className="dashboard-route-summary" style={styles.routeSummary}>
+              <div className="dashboard-route-points" style={styles.routePoints}>
+                <span className="dashboard-route-label" style={styles.routePointLabel}>{tripType === "outstation" ? "Selected Route:" : "Rental Package:"}</span>
+                <strong className="dashboard-route-point" style={styles.routePoint}>{from}</strong>
+                {tripType === "outstation" && <><ArrowRight size={17} /><strong className="dashboard-route-point" style={styles.routePoint}>{to}</strong></>}
               </div>
-              <span style={styles.distanceBadge}>{tripType === "outstation" ? `Distance: ${distance} KM` : `Limit: ${distance} KM`}</span>
+              <span className="dashboard-distance-badge" style={styles.distanceBadge}>{tripType === "outstation" ? `Distance: ${distance} KM` : `Limit: ${distance} KM`}</span>
             </div>
 
             <h2 style={styles.h2}>Choose your vehicle category</h2>
@@ -354,12 +360,12 @@ export default function Dashboard() {
                   const rate = Number(vehicle.rate_per_km);
                   const fare = distance * rate;
                   return (
-                    <div style={styles.vehicleCard} key={vehicle.id}>
+                    <div className="dashboard-vehicle-card" style={styles.vehicleCard} key={vehicle.id}>
                       <div style={styles.cardHeaderTop}><div style={styles.vehicleIcon}>🚕</div><span style={styles.categoryBadge}>Verified</span></div>
                       <h3 style={styles.vehicleTitle}>{vehicle.vehicle_type}</h3>
                       <p style={styles.vehicleRate}>₹{rate.toFixed(2)} / KM</p>
-                      <div style={styles.fareContainer}><span style={styles.fareLabel}>Total Fare</span><div style={styles.fare}>₹{fare.toLocaleString("en-IN")}</div></div>
-                      <button type="button" style={{ ...styles.primaryButton, ...styles.fullButton }} onClick={() => handleBookClick(vehicle)}>Book Now</button>
+                      <div style={styles.fareContainer}><span style={styles.fareLabel}>Total Fare</span><div className="dashboard-fare" style={styles.fare}>₹{fare.toLocaleString("en-IN")}</div></div>
+                      <button type="button" className="dashboard-book-button" style={{ ...styles.primaryButton, ...styles.fullButton }} onClick={() => handleBookClick(vehicle)}>Book Now <ArrowRight size={16} /></button>
                     </div>
                   );
                 })}
