@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { CarFront } from "lucide-react";
+import AuthScenicPanel from "../components/AuthScenicPanel";
 
 export default function SignIn() {
   const navigate = useNavigate();
@@ -295,6 +296,7 @@ export default function SignIn() {
         )}
 
       </div>
+      <AuthScenicPanel />
     </div>
   );
 }

@@ -161,6 +161,7 @@ export default function Profile() {
         {/* BACK BUTTON */}
         <button
           type="button"
+          className="profile-back-button"
           style={styles.backButton}
           onClick={() => navigate("/dashboard")}
         >
@@ -205,7 +206,7 @@ export default function Profile() {
         ================================= */}
         <section className="profile-hero-card" style={styles.heroCard}>
           <div style={styles.heroLeft}>
-            <div style={{
+            <div className="profile-avatar" style={{
               ...styles.avatarBox,
               backgroundColor: isAdmin ? "#fef3c7" : "#eff6ff",
               color: isAdmin ? "#b45309" : "#2563eb",
@@ -216,7 +217,7 @@ export default function Profile() {
             <div style={styles.identity}>
               <div style={styles.nameRow}>
                 <h2 style={styles.userName}>{user.name || "User"}</h2>
-                <span style={{
+                <span className="profile-role-badge" style={{
                   ...styles.roleBadge,
                   backgroundColor: isAdmin ? "#fef3c7" : "#eff6ff",
                   color: isAdmin ? "#b45309" : "#2563eb",
@@ -235,6 +236,7 @@ export default function Profile() {
           {!editing && (
             <button
               type="button"
+              className="profile-edit-button"
               style={styles.editButton}
               onClick={() => setEditing(true)}
             >
@@ -246,12 +248,12 @@ export default function Profile() {
         {/* =================================
             CONTENT GRID
         ================================= */}
-        <div style={styles.contentGrid}>
+        <div className="profile-content-grid" style={styles.contentGrid}>
 
           {/* INFORMATION SECTION */}
-          <section style={styles.sectionCard}>
-            <div style={styles.sectionHeader}>
-              <div style={styles.sectionIcon}>👤</div>
+          <section className="profile-info-card" style={styles.sectionCard}>
+            <div className="profile-section-header" style={styles.sectionHeader}>
+              <div className="profile-section-icon" style={styles.sectionIcon}>👤</div>
               <div>
                 <h3 style={styles.h3}>Account Information</h3>
                 <p style={styles.sectionSub}>Your personal contact credentials</p>
@@ -260,32 +262,32 @@ export default function Profile() {
 
             {!editing ? (
               <div style={styles.infoGrid}>
-                <div style={styles.infoItem}>
-                  <div style={styles.infoIcon}>👤</div>
+                <div className="profile-info-item" style={styles.infoItem}>
+                  <div className="profile-info-icon" style={styles.infoIcon}>👤</div>
                   <div>
                     <span style={styles.infoLabel}>Full Name</span>
                     <strong style={styles.infoVal}>{user.name || "Not provided"}</strong>
                   </div>
                 </div>
 
-                <div style={styles.infoItem}>
-                  <div style={styles.infoIcon}>✉</div>
+                <div className="profile-info-item" style={styles.infoItem}>
+                  <div className="profile-info-icon" style={styles.infoIcon}>✉</div>
                   <div>
                     <span style={styles.infoLabel}>Email Address</span>
                     <strong style={styles.infoVal}>{user.email || "Not provided"}</strong>
                   </div>
                 </div>
 
-                <div style={styles.infoItem}>
-                  <div style={styles.infoIcon}>☎</div>
+                <div className="profile-info-item" style={styles.infoItem}>
+                  <div className="profile-info-icon" style={styles.infoIcon}>☎</div>
                   <div>
                     <span style={styles.infoLabel}>Mobile Number</span>
                     <strong style={styles.infoVal}>{user.mobile || "Not provided"}</strong>
                   </div>
                 </div>
 
-                <div style={styles.infoItem}>
-                  <div style={styles.infoIcon}>🛡</div>
+                <div className="profile-info-item" style={styles.infoItem}>
+                  <div className="profile-info-icon" style={styles.infoIcon}>🛡</div>
                   <div>
                     <span style={styles.infoLabel}>Account Type</span>
                     <strong style={styles.infoVal}>{displayRole}</strong>
@@ -348,6 +350,7 @@ export default function Profile() {
                 <div style={styles.formActions}>
                   <button
                     type="button"
+                    className="profile-save-button"
                     style={styles.saveButton}
                     onClick={handleSave}
                   >
@@ -355,6 +358,7 @@ export default function Profile() {
                   </button>
                   <button
                     type="button"
+                    className="profile-cancel-button"
                     style={styles.cancelButton}
                     onClick={handleCancel}
                   >
@@ -366,7 +370,7 @@ export default function Profile() {
           </section>
 
           {/* OVERVIEW SIDE CARD */}
-          <aside style={styles.sideCard}>
+          <aside className="profile-overview-card" style={styles.sideCard}>
             <h3 style={styles.sideTitle}>Account Overview</h3>
 
             <div style={styles.overviewItem}>

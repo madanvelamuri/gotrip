@@ -6,6 +6,7 @@ import {
 } from "react-router-dom";
 
 import Home from "./pages/Home";
+import About from "./pages/About";
 import Dashboard from "./pages/Dashboard";
 import Bookings from "./pages/Bookings";
 import Profile from "./pages/Profile";
@@ -14,8 +15,6 @@ import SignIn from "./pages/SignIn";
 import SignUp from "./pages/Signup";
 
 import ProtectedRoute from "./components/ProtectedRoute";
-
-import "./App.css";
 
 function AdminRoute({ children }) {
   const token = localStorage.getItem("token");
@@ -62,6 +61,11 @@ function App() {
         <Route
           path="/"
           element={<Home />}
+        />
+
+        <Route
+          path="/about"
+          element={<About />}
         />
 
         {/* =========================

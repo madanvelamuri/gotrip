@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import LocationInput from "../components/LocationInput";
 import Sidebar from "../components/Sidebar";
-import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles } from "lucide-react";
+import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles, X } from "lucide-react";
 
 function getStoredUser() {
   try {
@@ -100,6 +100,20 @@ export default function Dashboard() {
     return () => clearInterval(interval);
   }, [user?.id]);
 
+  useEffect(() => {
+    if (!searched) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setSearched(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [searched]);
+
   const handleViewAlert = async (alertItem) => {
     setSelectedAlert(alertItem);
     setShowNotificationsModal(false);
@@ -151,6 +165,7 @@ export default function Dashboard() {
     if (!travelDate) { alert("Please select a travel date."); return; }
     const token = localStorage.getItem("token");
     if (!token) { alert("Please sign in before booking."); navigate("/signin"); return; }
+    setSearched(false);
     setPendingVehicle(vehicle);
     setTransactionRef("");
     setShowPaymentModal(false);
@@ -308,14 +323,6 @@ export default function Dashboard() {
               </button>
             </form>
 
-            {searched && (
-              <div className="dashboard-date-section" style={styles.dateSection}>
-                <div className="dashboard-date-fields" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-                  <div><label style={styles.dateLabel}><CalendarDays size={14} /> Select Travel Date</label><input type="date" min={today} value={travelDate} onChange={(e) => setTravelDate(e.target.value)} style={styles.dateInput} /></div>
-                  <div><label style={styles.dateLabel}><Clock3 size={14} /> Pickup Time</label><input type="time" value={tripTime} onChange={(e) => setTripTime(e.target.value)} style={styles.dateInput} /></div>
-                </div>
-              </div>
-            )}
           </div>
           <div className="dashboard-trust-row" aria-label="GoTrip service highlights">
             <span><ShieldCheck size={17} /><strong>Thoughtful travel</strong><small>Plan with confidence</small></span>
@@ -326,8 +333,41 @@ export default function Dashboard() {
       </div>
 
       <main className="dashboard-main" style={styles.dashboardMain}>
+        {!searched && (
+          <section className="dashboard-inspiration" aria-labelledby="dashboard-inspiration-title">
+            <header className="dashboard-inspiration-heading">
+              <div><span>MADE FOR THE WAY YOU TRAVEL</span><h2 id="dashboard-inspiration-title">Where will the road take you?</h2><p>Pick a starting point and we’ll help you plan the rest.</p></div>
+              <div className="dashboard-inspiration-promise"><ShieldCheck size={17} /><span>Clear rates before you book</span></div>
+            </header>
+            <div className="dashboard-inspiration-grid">
+              <button className="dashboard-inspiration-card" type="button" onClick={() => { setTripType("local"); document.querySelector(".dashboard-booking-card")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>
+                <img src="/images/gotrip-hills-suv.jpg" alt="Comfortable SUV ready for a city trip" loading="lazy" />
+                <span className="dashboard-inspiration-shade" />
+                <span className="dashboard-inspiration-tag">LOCAL RIDES</span>
+                <span className="dashboard-inspiration-copy"><strong>Make time for the city.</strong><small>Flexible hourly packages for the plans in your day.</small><span>Plan a local ride <ArrowRight size={15} /></span></span>
+              </button>
+              <button className="dashboard-inspiration-card" type="button" onClick={() => { setTripType("outstation"); document.querySelector(".dashboard-booking-card")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>
+                <img src="/images/gotrip-ghats-hero.jpg" alt="A scenic road through the green Western Ghats" loading="lazy" />
+                <span className="dashboard-inspiration-shade" />
+                <span className="dashboard-inspiration-tag">OUTSTATION</span>
+                <span className="dashboard-inspiration-copy"><strong>Let the road open up.</strong><small>Find a comfortable cab for your next getaway.</small><span>Plan an outstation trip <ArrowRight size={15} /></span></span>
+              </button>
+            </div>
+          </section>
+        )}
         {searched && (
-          <section className="dashboard-results-enter" style={styles.resultsSection}>
+          <div className="dashboard-results-backdrop" onClick={() => setSearched(false)}>
+          <section className="dashboard-results-dialog dashboard-results-enter" role="dialog" aria-modal="true" aria-labelledby="ride-options-title" onClick={(event) => event.stopPropagation()} style={styles.resultsSection}>
+            <header className="dashboard-results-dialog-header">
+              <div><span className="about-eyebrow">YOUR ROUTE</span><h2 id="ride-options-title">Choose your ride</h2><p>Compare the available vehicles and estimated fares for this trip.</p></div>
+              <button className="dashboard-results-close" type="button" aria-label="Close ride options" onClick={() => setSearched(false)}><X size={19} /></button>
+            </header>
+            <div className="dashboard-date-section" style={styles.dateSection}>
+              <div className="dashboard-date-fields" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                <div><label style={styles.dateLabel}><CalendarDays size={14} /> Select Travel Date</label><input type="date" min={today} value={travelDate} onChange={(e) => setTravelDate(e.target.value)} style={styles.dateInput} /></div>
+                <div><label style={styles.dateLabel}><Clock3 size={14} /> Pickup Time</label><input type="time" value={tripTime} onChange={(e) => setTripTime(e.target.value)} style={styles.dateInput} /></div>
+              </div>
+            </div>
             <div className="dashboard-route-summary" style={styles.routeSummary}>
               <div className="dashboard-route-points" style={styles.routePoints}>
                 <span className="dashboard-route-label" style={styles.routePointLabel}>{tripType === "outstation" ? "Selected Route:" : "Rental Package:"}</span>
@@ -344,7 +384,7 @@ export default function Dashboard() {
             ) : pricing.length === 0 ? (
               <div style={styles.messageBox}><p style={styles.messageText}>No vehicles available.</p></div>
             ) : (
-              <div style={styles.vehicleGrid}>
+              <div className="dashboard-results-vehicle-grid" style={styles.vehicleGrid}>
                 {pricing.map((vehicle) => {
                   const rate = Number(vehicle.rate_per_km);
                   const fare = distance * rate;
@@ -361,6 +401,7 @@ export default function Dashboard() {
               </div>
             )}
           </section>
+          </div>
         )}
       </main>
 

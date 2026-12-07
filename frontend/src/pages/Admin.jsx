@@ -496,7 +496,7 @@ export default function Admin() {
 
       {/* MODAL 1: PRICING CONFIGURATION */}
       {showPricingModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowPricingModal(false)}>
+        <div className="admin-modal-overlay" style={styles.modalOverlay} onClick={() => setShowPricingModal(false)}>
           <div style={{ ...styles.modalCard, maxWidth: "750px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
@@ -524,9 +524,13 @@ export default function Admin() {
                   </div>
                 ) : (
                   pricing.map((item) => (
-                    <div style={styles.pricingCard} key={item.id}>
+                    <div className="admin-pricing-card" style={styles.pricingCard} key={item.id}>
+                      <img
+                        className="admin-pricing-image"
+                        src={String(item.vehicle_type || "").toLowerCase().includes("7") ? "/images/gotrip-hills-suv.jpg" : "/images/gotrip-ghats-hero.jpg"}
+                        alt={`${item.vehicle_type} vehicle on a scenic road`}
+                      />
                       <div style={styles.pricingHeaderTop}>
-                        <div style={styles.pricingIcon}>🚕</div>
                         <span
                           style={{
                             ...styles.fleetBadge,
@@ -580,7 +584,7 @@ export default function Admin() {
                           </div>
                         ) : (
                           <div style={styles.displayRateContainer}>
-                            <strong style={styles.rateAmount}>{formatMoney(item.rate_per_km)}</strong>
+                            <strong className="admin-pricing-rate" style={styles.rateAmount}>{formatMoney(item.rate_per_km)}</strong>
                             <span style={styles.rateUnit}> / KM</span>
                           </div>
                         )}
@@ -589,6 +593,7 @@ export default function Admin() {
                       {editingPrice !== item.id && (
                         <button
                           type="button"
+                          className="admin-pricing-edit"
                           style={styles.editRateButton}
                           onClick={() => {
                             setEditingPrice(item.id);
@@ -607,6 +612,7 @@ export default function Admin() {
             <div style={styles.modalFooter}>
               <button
                 type="button"
+                className="admin-modal-close-action"
                 style={styles.modalCloseAction}
                 onClick={() => setShowPricingModal(false)}
               >
@@ -619,8 +625,8 @@ export default function Admin() {
 
       {/* MODAL 2: FEEDBACK REVIEWS */}
       {showFeedbackModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowFeedbackModal(false)}>
-          <div style={{ ...styles.modalCard, maxWidth: "700px" }} onClick={(e) => e.stopPropagation()}>
+        <div className="admin-modal-overlay" style={styles.modalOverlay} onClick={() => setShowFeedbackModal(false)}>
+          <div className="admin-feedback-modal" style={{ ...styles.modalCard, maxWidth: "700px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalEyebrow}>RATINGS & REVIEWS</span>
@@ -638,7 +644,7 @@ export default function Admin() {
                 </div>
               ) : (
                 <div style={styles.tableWrapper}>
-                  <table style={styles.table}>
+                  <table className="admin-feedback-table" style={styles.table}>
                     <thead>
                       <tr style={styles.tableHeaderRow}>
                         <th style={styles.th}>Rating</th>
@@ -677,7 +683,7 @@ export default function Admin() {
 
       {/* MODAL 3: SUPPORT TICKETS POP-UP */}
       {showTicketsModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowTicketsModal(false)}>
+        <div className="admin-modal-overlay" style={styles.modalOverlay} onClick={() => setShowTicketsModal(false)}>
           <div style={{ ...styles.modalCard, maxWidth: "850px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
@@ -779,7 +785,7 @@ export default function Admin() {
 
       {/* MODAL 4: TICKET RESOLUTION DIALOG */}
       {selectedTicket && (
-        <div style={styles.modalOverlay} onClick={() => setSelectedTicket(null)}>
+        <div className="admin-modal-overlay" style={styles.modalOverlay} onClick={() => setSelectedTicket(null)}>
           <div style={{ ...styles.modalCard, maxWidth: "540px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
@@ -836,7 +842,7 @@ export default function Admin() {
 
       {/* MODAL 5: CONTACT US */}
       {showContactModal && !chatOpen && (
-        <div style={styles.modalOverlay} onClick={() => setShowContactModal(false)}>
+        <div className="admin-modal-overlay" style={styles.modalOverlay} onClick={() => setShowContactModal(false)}>
           <div style={{ ...styles.modalCard, maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
@@ -990,7 +996,7 @@ export default function Admin() {
 
       {/* MODAL 8: INSPECTION & ADVANCE PAYMENT AUDIT */}
       {selectedBooking && (
-        <div style={styles.modalOverlay} onClick={() => setSelectedBooking(null)}>
+        <div className="admin-modal-overlay" style={styles.modalOverlay} onClick={() => setSelectedBooking(null)}>
           <div style={{ ...styles.modalCard, maxWidth: "600px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>

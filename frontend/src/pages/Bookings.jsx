@@ -120,7 +120,7 @@ export default function Bookings() {
 
       {/* PAGE HEADER */}
       <section className="bookings-heading" style={styles.bookingsHeader}>
-        <div>
+        <div className="bookings-header-copy">
           <span style={styles.bookingsEyebrow}>✨ GOTRIP VOYAGES</span>
           <h1 style={styles.h1}>My Bookings</h1>
           <p style={styles.p}>Track your past adventures and upcoming road trips in style.</p>
@@ -196,6 +196,7 @@ export default function Bookings() {
               <button
                 key={status}
                 type="button"
+                aria-pressed={statusFilter === status}
                 style={{
                   ...styles.filterButton,
                   ...(statusFilter === status ? styles.filterButtonActive : {}),
@@ -212,7 +213,7 @@ export default function Bookings() {
       {/* CONTENT */}
       <section className="bookings-list" style={styles.bookingList}>
         {loading && (
-          <div style={styles.bookingMessage}>
+          <div className="booking-message" style={styles.bookingMessage}>
             <div style={styles.funnyLoaderContainer}>
               <div className="app-car-loader" style={styles.carMovingIcon}>🚗💨</div>
               <div className="app-spinner" style={styles.loadingSpinner}></div>
@@ -223,7 +224,7 @@ export default function Bookings() {
         )}
 
         {!loading && error && (
-          <div style={{ ...styles.bookingMessage, ...styles.errorMessage }}>
+          <div className="booking-message" style={{ ...styles.bookingMessage, ...styles.errorMessage }}>
             <div style={styles.errorIcon}>⚠️</div>
             <h3 style={styles.messageH3}>Oops! Speed bump encountered</h3>
             <p style={styles.messageP}>{error}</p>
@@ -240,7 +241,7 @@ export default function Bookings() {
         {!loading &&
           !error &&
           filteredBookings.length === 0 && (
-            <div style={styles.bookingMessage}>
+            <div className="booking-message" style={styles.bookingMessage}>
               <div style={styles.emptyIcon}>🧳</div>
               <h3 style={styles.messageH3}>
                 {bookings.length === 0
@@ -280,6 +281,7 @@ export default function Bookings() {
                   </div>
 
                   <span
+                    className={`booking-status-pill ${currentStatus}`}
                     style={{
                       ...styles.statusBadge,
                       ...(currentStatus === "completed"
@@ -297,7 +299,7 @@ export default function Bookings() {
                 </div>
 
                 {/* ROUTE */}
-                <div style={styles.bookingRoute}>
+                <div className="booking-route" style={styles.bookingRoute}>
                   <div style={styles.locationBlock}>
                     <span style={styles.locationLabel}>FROM</span>
                     <strong style={styles.locationValue}>{booking.from_location}</strong>
@@ -316,7 +318,7 @@ export default function Bookings() {
                 </div>
 
                 {/* DETAILS */}
-                <div style={styles.bookingDetails}>
+                <div className="booking-details" style={styles.bookingDetails}>
                   <div style={styles.bookingDetail}>
                     <span style={styles.detailIcon}>📅</span>
                     <div>
@@ -357,13 +359,14 @@ export default function Bookings() {
                 </div>
 
                 {/* FOOTER */}
-                <div style={styles.bookingCardFooter}>
+                <div className="booking-card-footer" style={styles.bookingCardFooter}>
                   <div style={styles.fareInfo}>
                     Rate: ₹{Number(booking.rate_per_km || 0).toFixed(2)} / KM
                   </div>
 
                   <button
                     type="button"
+                    className="booking-details-button"
                     style={styles.detailsButton}
                     onClick={() => setSelectedBooking(booking)}
                   >
@@ -380,9 +383,9 @@ export default function Bookings() {
           MODAL: BOOKING INSPECTION POP-UP
       ========================================= */}
       {selectedBooking && (
-        <div style={styles.modalOverlay} onClick={() => setSelectedBooking(null)}>
-          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-            <div style={styles.modalHeader}>
+        <div className="booking-inspection-overlay" style={styles.modalOverlay} onClick={() => setSelectedBooking(null)}>
+          <div className="booking-inspection-modal" style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div className="booking-inspection-header" style={styles.modalHeader}>
               <div>
                 <span style={styles.modalEyebrow}>TRIP INSPECTION</span>
                 <h3 style={styles.modalTitle}>{selectedBooking.booking_reference}</h3>
@@ -397,7 +400,7 @@ export default function Bookings() {
             </div>
 
             <div style={styles.modalBody}>
-              <div style={styles.modalRouteSummary}>
+              <div className="booking-inspection-route" style={styles.modalRouteSummary}>
                 <div style={{ width: "100%" }}>
                   <div style={{ marginBottom: "8px" }}>
                     <small style={styles.modalSubLabel}>PICKUP LOCATION</small>
@@ -410,7 +413,7 @@ export default function Bookings() {
                 </div>
               </div>
 
-              <div style={styles.modalInfoGrid}>
+              <div className="booking-inspection-info-grid" style={styles.modalInfoGrid}>
                 <div style={styles.modalInfoItem}>
                   <span>Booking Status</span>
                   <strong style={{ textTransform: "capitalize", color: "#2563eb" }}>{selectedBooking.status || "Pending"}</strong>
@@ -437,15 +440,16 @@ export default function Bookings() {
                 </div>
               </div>
 
-              <div style={styles.modalTotalRow}>
+              <div className="booking-inspection-total" style={styles.modalTotalRow}>
                 <span>Calculated Total Fare</span>
                 <strong style={styles.modalTotalFareVal}>{formatCurrency(selectedBooking.total_fare)}</strong>
               </div>
             </div>
 
-            <div style={styles.modalFooter}>
+            <div className="booking-inspection-footer" style={styles.modalFooter}>
               <button
                 type="button"
+                className="booking-inspection-close"
                 style={styles.modalCloseAction}
                 onClick={() => setSelectedBooking(null)}
               >

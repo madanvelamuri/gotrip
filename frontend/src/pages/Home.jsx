@@ -9,12 +9,6 @@ export default function Home() {
   const [pricing, setPricing] = useState([]);
   const [loadingPricing, setLoadingPricing] = useState(true);
 
-  // Contact Form States (Triggers to Admin Portal Support Tickets)
-  const [contactEmail, setContactEmail] = useState("");
-  const [contactSubject, setContactSubject] = useState("General Query");
-  const [contactMessage, setContactMessage] = useState("");
-  const [submittingContact, setSubmittingContact] = useState(false);
-
   // Contact Us & Live Chat Bot States
   const [showContactModal, setShowContactModal] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -23,9 +17,6 @@ export default function Home() {
   ]);
   const [inputMessage, setInputMessage] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
-
-  // Stylish Success Modal State
-  const [successModalMessage, setSuccessModalMessage] = useState("");
 
   // Fetch live vehicle rates from database pricing table on mount
   useEffect(() => {
@@ -42,30 +33,6 @@ export default function Home() {
     }
     fetchPricing();
   }, []);
-
-  // Submit Contact Form Directly to Admin Support Tickets
-  async function handleContactTicketSubmit(e) {
-    e.preventDefault();
-    if (!contactEmail.trim() || !contactMessage.trim()) return;
-
-    try {
-      setSubmittingContact(true);
-      await API.post("/support/ticket", {
-        userId: null, // Public landing page inquiry
-        subject: `[Landing Page Inquiry]: ${contactSubject}`,
-        message: `Email: ${contactEmail}\n\nQuery Details: ${contactMessage}`
-      });
-
-      setSuccessModalMessage("Your message has been sent successfully! Our admin team has received your query in the portal.");
-      setContactEmail("");
-      setContactMessage("");
-    } catch (error) {
-      console.error("Failed to submit inquiry:", error);
-      alert("Could not submit your message right now. Please try using Live Chat.");
-    } finally {
-      setSubmittingContact(false);
-    }
-  }
 
   // Live Chat Bot Handler
   async function handleSendMessage(e) {
@@ -112,7 +79,7 @@ export default function Home() {
       <Navbar links={[
         { label: "Home", path: "/", icon: House, onClick: () => window.scrollTo({ top: 0, behavior: "smooth" }) },
         { label: "Pricing", icon: CircleDollarSign, onClick: () => document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth" }) },
-        { label: "About & contact", icon: Info, onClick: () => document.getElementById("about")?.scrollIntoView({ behavior: "smooth" }) },
+        { label: "About & contact", path: "/about", icon: Info },
       ]} actions={[
         { label: "Contact us", icon: Phone, onClick: () => setShowContactModal(true) },
         { label: "Sign in", icon: LogIn, onClick: () => navigate("/signin") },
@@ -130,13 +97,13 @@ export default function Home() {
           </div>
 
           <h1 style={styles.h1}>
-            Travel Anywhere.
+            Everyday rides.
             <br />
-            <span style={styles.heroSpan}>We Take You There.</span>
+            <span style={styles.heroSpan}>Weekend escapes.</span>
           </h1>
 
           <p className="heroText" style={styles.heroText}>
-            Comfortable and reliable outstation and local cab services for your next journey across India with verified drivers and transparent rates.
+            Easy city rides and thoughtful outstation trips, with clear fares and space for the scenic route.
           </p>
 
           <button
@@ -145,9 +112,13 @@ export default function Home() {
             style={styles.primaryButton}
             onClick={() => navigate("/dashboard")}
           >
-            Plan Your Journey
+            Book a ride <span aria-hidden="true">↗</span>
           </button>
         </div>
+        <figure className="home-hero-photo">
+          <img src="/images/gotrip-ghats-hero.jpg" alt="A car winding along a green mountain road in the Western Ghats" fetchPriority="high" />
+          <figcaption><span className="home-photo-pin">✦</span><span><strong>Take the scenic route</strong><small>Good journeys start with a good ride</small></span></figcaption>
+        </figure>
       </section>
 
 
@@ -166,11 +137,8 @@ export default function Home() {
           ) : (
             pricing.map((item) => (
               <div className="priceCard" style={styles.priceCard} key={item.id}>
-                
-                <div style={styles.pricingHeaderTop}>
-                  <div className="vehicleIcon" style={styles.vehicleIcon}>
-                    🚕
-                  </div>
+                <div className="home-fleet-photo">
+                  <img src={String(item.vehicle_type || "").toLowerCase().includes("7") ? "/images/gotrip-hills-suv.jpg" : "/images/gotrip-ghats-hero.jpg"} alt={`${item.vehicle_type} cab option`} loading="lazy" />
                   <span style={{
                     ...styles.fleetBadge,
                     backgroundColor: item.trip_type === 'local' ? '#e0f2fe' : '#dcfce7',
@@ -179,127 +147,19 @@ export default function Home() {
                     {item.trip_type ? item.trip_type.toUpperCase() : 'OUTSTATION'}
                   </span>
                 </div>
-
-                <h3 style={styles.vehicleTitle}>{item.vehicle_type}</h3>
-                <p style={styles.pricingSubtitle}>Active rate setup</p>
-
-                <div style={styles.rateDisplay}>
-                  <strong style={styles.rateAmount}>
-                    {formatMoney(item.rate_per_km)}
-                  </strong>
-                  <span style={styles.rateUnit}> / KM</span>
+                <div className="home-fleet-copy">
+                  <h3 style={styles.vehicleTitle}>{item.vehicle_type}</h3>
+                  <p style={styles.pricingSubtitle}>{item.trip_type === "local" ? "For your city plans" : "For the miles ahead"}</p>
+                  <div style={styles.rateDisplay}>
+                    <strong style={styles.rateAmount}>{formatMoney(item.rate_per_km)}</strong>
+                    <span style={styles.rateUnit}> / KM</span>
+                  </div>
                 </div>
               </div>
             ))
           )}
         </div>
       </section>
-
-
-      {/* =========================
-          ABOUT & ADMIN QUERY SECTION
-      ========================= */}
-      <section className="about" id="about" style={styles.aboutSection}>
-        <div style={styles.aboutCardContainer}>
-          
-          <div style={{ marginBottom: "36px" }}>
-            <span style={styles.eyebrowMini}>OUR MISSION & CONTACT</span>
-            <h2 style={styles.sectionTitle}>About GoTrip & Support Portal</h2>
-            <p style={styles.aboutText}>
-              GoTrip is your trusted travel partner, delivering safe, comfortable, and completely transparent outstation and local cab rentals. Have a question or custom booking requirement? Send us a message below, and our admin team will review it instantly.
-            </p>
-          </div>
-
-          {/* Professional Query & Email Form Triggers to Admin Portal */}
-          <div style={styles.emailSectionBox}>
-            <div style={{ fontSize: "26px", marginBottom: "6px" }}>📥</div>
-            <h3 style={{ fontSize: "18px", fontWeight: "800", color: "#0f172a", marginBottom: "4px" }}>
-              Send an Inquiry to Admin
-            </h3>
-            <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 20px 0" }}>
-              Enter your email and query description. This will automatically open as a support ticket in the admin panel.
-            </p>
-
-            <form onSubmit={handleContactTicketSubmit} style={styles.contactForm}>
-              <div style={styles.inputWrapper}>
-                <label style={styles.formLabel}>Your Email Address</label>
-                <input
-                  type="email"
-                  required
-                  placeholder="name@example.com"
-                  value={contactEmail}
-                  onChange={(e) => setContactEmail(e.target.value)}
-                  style={styles.formInput}
-                />
-              </div>
-
-              <div style={styles.inputWrapper}>
-                <label style={styles.formLabel}>Subject Category</label>
-                <select
-                  value={contactSubject}
-                  onChange={(e) => setContactSubject(e.target.value)}
-                  style={styles.formSelect}
-                >
-                  <option value="General Query">General Inquiry</option>
-                  <option value="Booking Assistance">Booking Assistance</option>
-                  <option value="Corporate Travel">Corporate Partnership</option>
-                  <option value="Billing Question">Billing Question</option>
-                </select>
-              </div>
-
-              <div style={styles.inputWrapper}>
-                <label style={styles.formLabel}>Query Description</label>
-                <textarea
-                  required
-                  rows="4"
-                  placeholder="Describe your question or travel requirement in detail..."
-                  value={contactMessage}
-                  onChange={(e) => setContactMessage(e.target.value)}
-                  style={styles.formTextarea}
-                />
-              </div>
-
-              <button
-                type="submit"
-                style={{
-                  ...styles.primaryButton,
-                  width: "100%",
-                  padding: "12px",
-                  fontSize: "14px",
-                  opacity: submittingContact ? 0.7 : 1
-                }}
-                disabled={submittingContact}
-              >
-                {submittingContact ? "Dispatching to Admin..." : "Submit Inquiry to Admin Portal"}
-              </button>
-            </form>
-          </div>
-
-        </div>
-      </section>
-
-
-      {/* =========================================
-          STYLISH SUCCESS CONFIRMATION MODAL
-      ========================================= */}
-      {successModalMessage && (
-        <div style={styles.modalOverlay} onClick={() => setSuccessModalMessage("")}>
-          <div style={{ ...styles.modalCard, maxWidth: "400px", textAlign: "center", padding: "30px 20px" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontSize: "50px", marginBottom: "10px" }}>🎉</div>
-            <h3 style={{ fontSize: "20px", fontWeight: "800", color: "#0f172a", marginBottom: "10px" }}>Ticket Dispatched!</h3>
-            <p style={{ fontSize: "14px", color: "#475569", marginBottom: "24px", lineHeight: "1.5" }}>
-              {successModalMessage}
-            </p>
-            <button
-              type="button"
-              style={{ ...styles.primaryButton, width: "100%", padding: "12px" }}
-              onClick={() => setSuccessModalMessage("")}
-            >
-              Okay, Got It
-            </button>
-          </div>
-        </div>
-      )}
 
 
       {/* =========================================
