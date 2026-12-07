@@ -14,6 +14,33 @@ const REGIONAL_FALLBACKS = {
   "default": { lat: 20.5937, lng: 78.9629 } // Center of India
 };
 
+const CITY_COORDINATES = {
+  bengaluru: { lat: 12.9716, lng: 77.5946 },
+  bangalore: { lat: 12.9716, lng: 77.5946 },
+  chennai: { lat: 13.0827, lng: 80.2707 },
+  hyderabad: { lat: 17.3850, lng: 78.4867 },
+  mumbai: { lat: 19.0760, lng: 72.8777 },
+  "new delhi": { lat: 28.6139, lng: 77.2090 },
+  delhi: { lat: 28.6139, lng: 77.2090 },
+  pune: { lat: 18.5204, lng: 73.8567 },
+  kolkata: { lat: 22.5726, lng: 88.3639 },
+  mysuru: { lat: 12.2958, lng: 76.6394 },
+  mangaluru: { lat: 12.9141, lng: 74.8560 },
+  hubballi: { lat: 15.3647, lng: 75.1240 },
+  tumakuru: { lat: 13.3409, lng: 77.1010 },
+  tirupati: { lat: 13.6288, lng: 79.4192 },
+  vijayawada: { lat: 16.5062, lng: 80.6480 },
+  visakhapatnam: { lat: 17.6868, lng: 83.2185 },
+  coimbatore: { lat: 11.0168, lng: 76.9558 },
+  madurai: { lat: 9.9252, lng: 78.1198 },
+  kochi: { lat: 9.9312, lng: 76.2673 },
+  thiruvananthapuram: { lat: 8.5241, lng: 76.9366 },
+  goa: { lat: 15.2993, lng: 74.1240 },
+  nellore: { lat: 14.4426, lng: 79.9865 },
+  hosur: { lat: 12.7409, lng: 77.8253 },
+  kavali: { lat: 14.9132, lng: 79.9929 }
+};
+
 // Helper to calculate straight-line distance using Haversine formula
 function calculateHaversineDistance(lat1, lon1, lat2, lon2) {
   const R = 6371; // Earth radius in KM
@@ -34,12 +61,22 @@ async function getCoords(locationName) {
   if (!locationName) return null;
   const cleanQuery = locationName.trim();
 
+  const gpsCoordinates = cleanQuery.match(/lat:\s*(-?\d+(?:\.\d+)?)[,\s]+(?:lng|lon):\s*(-?\d+(?:\.\d+)?)/i);
+  if (gpsCoordinates) {
+    return { lat: Number(gpsCoordinates[1]), lng: Number(gpsCoordinates[2]) };
+  }
+
+  const normalizedQuery = cleanQuery.toLowerCase();
+  const cityMatch = Object.keys(CITY_COORDINATES).find((city) => normalizedQuery.includes(city));
+  if (cityMatch) return CITY_COORDINATES[cityMatch];
+
   try {
     // Attempt Nominatim OpenStreetMap query
     const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanQuery)}&format=json&countrycodes=in&limit=1`;
     const response = await axios.get(url, {
       headers: { "User-Agent": "GoTripCabBookingApp/2.0" },
-      timeout: 4000
+      timeout: 4000,
+      family: 4
     });
     
     if (response.data && response.data.length > 0) {
@@ -95,25 +132,45 @@ router.post("/calculate-distance", async (req, res) => {
     }
 
     let distanceKm = null;
+    let durationMinutes = null;
+    let routeGeometry = null;
+    let routeSource = "estimate";
 
-    // Try querying OSRM routing engine first for exact road distance
-    try {
-      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${origCoords.lng},${origCoords.lat};${destCoords.lng},${destCoords.lat}?overview=false`;
-      const osrmResponse = await axios.get(osrmUrl, { timeout: 5000 });
-      const routeData = osrmResponse.data;
+    // Try the primary OSRM endpoint, then the FOSSGIS car router if it is unavailable.
+    // Full geometry lets the dashboard draw the actual road shape instead of a straight line.
+    const routeEndpoints = [
+      "https://router.project-osrm.org/route/v1/driving",
+      "https://routing.openstreetmap.de/routed-car/route/v1/driving"
+    ];
+    for (const endpoint of routeEndpoints) {
+      try {
+        const osrmUrl = `${endpoint}/${origCoords.lng},${origCoords.lat};${destCoords.lng},${destCoords.lat}?overview=full&geometries=geojson`;
+        const osrmResponse = await axios.get(osrmUrl, { timeout: 3500, family: 4 });
+        const routeData = osrmResponse.data;
 
-      if (routeData.code === "Ok" && routeData.routes && routeData.routes.length > 0) {
-        const distanceMeters = routeData.routes[0].distance;
-        distanceKm = Math.round(distanceMeters / 1000);
+        if (routeData.code === "Ok" && routeData.routes?.length > 0) {
+          const route = routeData.routes[0];
+          distanceKm = Math.round(route.distance / 1000);
+          durationMinutes = Math.max(1, Math.round(route.duration / 60));
+          routeGeometry = route.geometry?.coordinates || null;
+          if (routeGeometry?.length > 2) {
+            routeSource = "road";
+            break;
+          }
+        }
+      } catch (osrmErr) {
+        console.warn(`OSRM routing endpoint unavailable (${new URL(endpoint).host}):`, osrmErr.code || osrmErr.message);
       }
-    } catch (osrmErr) {
-      console.warn("OSRM routing engine unavailable, using Haversine calculation fallback.");
     }
 
     // Fallback if OSRM didn't return a route
     if (!distanceKm || distanceKm <= 0) {
       distanceKm = calculateHaversineDistance(origCoords.lat, origCoords.lng, destCoords.lat, destCoords.lng);
     }
+    if (!durationMinutes || !Number.isFinite(durationMinutes)) {
+      durationMinutes = Math.max(1, Math.round((distanceKm / 45) * 60));
+    }
+    if (!routeGeometry) routeGeometry = [[origCoords.lng, origCoords.lat], [destCoords.lng, destCoords.lat]];
 
     // Ensure minimum distance of at least 2 KM
     if (distanceKm < 2) {
@@ -122,7 +179,13 @@ router.post("/calculate-distance", async (req, res) => {
 
     return res.json({
       success: true,
-      distanceKm
+      distanceKm,
+      durationMinutes,
+      durationSource: routeSource === "road" ? "road" : "estimate",
+      routeGeometry,
+      routeSource,
+      originCoords: origCoords,
+      destinationCoords: destCoords
     });
 
   } catch (error) {

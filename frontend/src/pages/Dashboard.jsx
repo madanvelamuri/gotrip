@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import API from "../services/api";
 import LocationInput from "../components/LocationInput";
 import Sidebar from "../components/Sidebar";
@@ -22,6 +23,65 @@ function getLocalDateString() {
   return `${year}-${month}-${day}`;
 }
 
+function getRouteSvgPoints(coordinates = []) {
+  if (coordinates.length < 2) return "24,80 576,80";
+  const sampled = coordinates.length > 90
+    ? coordinates.filter((_, index) => index % Math.ceil(coordinates.length / 90) === 0 || index === coordinates.length - 1)
+    : coordinates;
+  const longitudes = sampled.map(([longitude]) => longitude);
+  const latitudes = sampled.map(([, latitude]) => latitude);
+  const minLongitude = Math.min(...longitudes);
+  const maxLongitude = Math.max(...longitudes);
+  const minLatitude = Math.min(...latitudes);
+  const maxLatitude = Math.max(...latitudes);
+  const width = 600;
+  const height = 160;
+  const padding = 26;
+  const longitudeSpan = Math.max(maxLongitude - minLongitude, 0.01);
+  const latitudeSpan = Math.max(maxLatitude - minLatitude, 0.01);
+  const scale = Math.min((width - padding * 2) / longitudeSpan, (height - padding * 2) / latitudeSpan);
+  const drawnWidth = longitudeSpan * scale;
+  const drawnHeight = latitudeSpan * scale;
+  const left = (width - drawnWidth) / 2;
+  const top = (height - drawnHeight) / 2;
+  return sampled.map(([longitude, latitude]) => {
+    const x = left + (longitude - minLongitude) * scale;
+    const y = top + (maxLatitude - latitude) * scale;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+}
+
+function estimateTollRange(distanceKm) {
+  const distance = Number(distanceKm) || 0;
+  if (distance < 50) return { low: 0, high: 0 };
+  const estimatedPlazas = Math.max(1, Math.round(distance / 70));
+  return { low: estimatedPlazas * 80, high: estimatedPlazas * 150 };
+}
+
+function formatJourneyDuration(minutes) {
+  const totalMinutes = Math.max(1, Math.round(Number(minutes) || 1));
+  const hours = Math.floor(totalMinutes / 60);
+  const remainingMinutes = totalMinutes % 60;
+  if (!hours) return `${remainingMinutes} min`;
+  return remainingMinutes ? `${hours} hr ${remainingMinutes} min` : `${hours} hr`;
+}
+
+function estimateArrivalTime(travelDate, tripTime, durationMinutes) {
+  const [hours = "10", minutes = "0"] = String(tripTime || "10:00").split(":");
+  const departure = travelDate ? new Date(`${travelDate}T${tripTime || "10:00"}:00`) : new Date();
+  if (Number.isNaN(departure.getTime())) return "Set pickup time";
+  departure.setHours(Number(hours), Number(minutes), 0, 0);
+  departure.setMinutes(departure.getMinutes() + durationMinutes);
+  const time = departure.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+  if (!travelDate) {
+    const nextDay = departure.getDate() !== new Date().getDate();
+    return `${time}${nextDay ? " (+1 day)" : ""}`;
+  }
+  return departure.toLocaleString("en-IN", {
+    day: "2-digit", month: "short", hour: "numeric", minute: "2-digit", hour12: true
+  });
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const user = getStoredUser();
@@ -34,6 +94,12 @@ export default function Dashboard() {
   const [tripTime, setTripTime] = useState("10:00");
 
   const [distance, setDistance] = useState(0);
+  const [routeDurationMinutes, setRouteDurationMinutes] = useState(null);
+  const [routeViaPlace, setRouteViaPlace] = useState("");
+  const [loadingRoutePlace, setLoadingRoutePlace] = useState(false);
+  const [routeGeometry, setRouteGeometry] = useState([]);
+  const [routeCoordinates, setRouteCoordinates] = useState(null);
+  const [routeSource, setRouteSource] = useState("estimate");
   const [pricing, setPricing] = useState([]);
   const [searched, setSearched] = useState(false);
   const [searchingRoute, setSearchingRoute] = useState(false);
@@ -114,6 +180,44 @@ export default function Dashboard() {
     };
   }, [searched]);
 
+  useEffect(() => {
+    if (routeGeometry.length < 2) {
+      setRouteViaPlace("");
+      setLoadingRoutePlace(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const midpoint = routeGeometry[Math.floor(routeGeometry.length / 2)];
+    const [longitude, latitude] = midpoint;
+    setRouteViaPlace("");
+    setLoadingRoutePlace(true);
+
+    const lookupTimer = setTimeout(async () => {
+      try {
+        const response = await axios.get("https://nominatim.openstreetmap.org/reverse", {
+          params: { format: "jsonv2", lat: latitude, lon: longitude, zoom: 10, addressdetails: 1 },
+          headers: { "Accept-Language": "en" },
+          timeout: 5000,
+          signal: controller.signal
+        });
+        const address = response.data?.address || {};
+        const viaName = address.village || address.town || address.city || address.municipality || address.locality || address.suburb || "";
+        const selectedCities = [from.split(",")[0], to.split(",")[0]].map((name) => name.trim().toLowerCase());
+        if (viaName && !selectedCities.includes(viaName.toLowerCase())) setRouteViaPlace(viaName);
+      } catch (error) {
+        if (!axios.isCancel(error) && error.name !== "CanceledError") console.warn("Route place lookup unavailable", error.message);
+      } finally {
+        if (!controller.signal.aborted) setLoadingRoutePlace(false);
+      }
+    }, 1100);
+
+    return () => {
+      clearTimeout(lookupTimer);
+      controller.abort();
+    };
+  }, [routeGeometry, routeSource, from, to]);
+
   const handleViewAlert = async (alertItem) => {
     setSelectedAlert(alertItem);
     setShowNotificationsModal(false);
@@ -143,9 +247,16 @@ export default function Dashboard() {
     if (tripType === "outstation") {
       if (!to.trim()) { alert("Please select a destination location."); return; }
       setSearchingRoute(true);
+      setRouteDurationMinutes(null);
       try {
         const response = await API.post("/location/calculate-distance", { origin: from.trim(), destination: to.trim() });
         setDistance(response.data.distanceKm);
+        setRouteDurationMinutes(Number(response.data.durationMinutes) || null);
+        setRouteGeometry(response.data.routeGeometry || []);
+        setRouteCoordinates(response.data.originCoords && response.data.destinationCoords
+          ? { origin: response.data.originCoords, destination: response.data.destinationCoords }
+          : null);
+        setRouteSource(response.data.routeSource || "estimate");
         setSearched(true);
       } catch (error) { alert("Could not calculate exact route distance."); }
       finally { setSearchingRoute(false); }
@@ -265,6 +376,13 @@ export default function Dashboard() {
   const today = getLocalDateString();
   const advanceAmount = tripType === "outstation" ? 200 : 150;
   const upiQrString = `upi://pay?pa=8465826241-3@ybl&pn=GoTrip&am=${advanceAmount}&cu=INR`;
+  const routeSvgPoints = getRouteSvgPoints(routeGeometry);
+  const routeSvgStart = routeSvgPoints.split(" ")[0].split(",");
+  const routeSvgEnd = routeSvgPoints.split(" ").at(-1).split(",");
+  const journeyDurationMinutes = routeDurationMinutes || Math.max(1, Math.round((Number(distance) / 45) * 60));
+  const estimatedArrival = estimateArrivalTime(travelDate, tripTime, journeyDurationMinutes);
+  const tollEstimate = estimateTollRange(distance);
+  const formatRupees = (amount) => `₹${Number(amount).toLocaleString("en-IN")}`;
 
   return (
     <div className="dashboard-page has-sidebar" style={styles.dashboardPage}>
@@ -298,7 +416,7 @@ export default function Dashboard() {
               <div className="dashboard-inputs-grid" style={styles.inputsGrid}>
                 <div className="dashboard-field" style={styles.inputGroupWrapper}>
                   <label style={styles.fieldLabel}>{tripType === "outstation" ? "Pickup Location" : "City / Pickup Area"}</label>
-                  <LocationInput value={from} onChange={setFrom} placeholder="Enter pickup city" currentLocationOnly={true} showCurrentLocation={true} />
+                  <LocationInput value={from} onChange={setFrom} placeholder="Enter pickup city or use GPS" showCurrentLocation={true} />
                 </div>
                 {tripType === "outstation" ? (
                   <div className="dashboard-field" style={styles.inputGroupWrapper}>
@@ -377,6 +495,33 @@ export default function Dashboard() {
               <span className="dashboard-distance-badge" style={styles.distanceBadge}>{tripType === "outstation" ? `Distance: ${distance} KM` : `Limit: ${distance} KM`}</span>
             </div>
 
+            {tripType === "outstation" && (
+              <section className="dashboard-route-map" aria-label={`Route preview from ${from} to ${to}`}>
+                <div className="dashboard-route-map-heading">
+                  <div><span>ROUTE PREVIEW</span><strong>{from.split(",")[0]} <ArrowRight size={15} /> {to.split(",")[0]}</strong></div>
+                  <span className="dashboard-route-map-distance">{distance} km · {routeSource === "road" ? "road route" : "approximate route"}</span>
+                </div>
+                <svg className="dashboard-route-map-svg" viewBox="0 0 600 160" role="img" aria-label={routeSource === "road" ? "Road route path between selected locations" : "Estimated straight route between selected locations"}>
+                  <path className="dashboard-route-map-road" d="M0 28 C110 70 130 4 240 36 S395 127 600 58 M0 132 C115 96 176 153 288 112 S440 22 600 100" />
+                  <polyline className={`dashboard-route-map-path ${routeSource === "road" ? "is-road-route" : "is-estimated-route"}`} points={routeSvgPoints} />
+                  <circle className="dashboard-route-map-start" cx={routeSvgStart[0]} cy={routeSvgStart[1]} r="8" />
+                  <circle className="dashboard-route-map-end" cx={routeSvgEnd[0]} cy={routeSvgEnd[1]} r="8" />
+                </svg>
+                <div className="dashboard-route-map-footer">
+                  <span><i className="dashboard-route-dot dashboard-route-dot-start" />Pickup <strong>{from.split(",")[0]}</strong></span>
+                  {routeViaPlace ? <span className="dashboard-route-via"><i className="dashboard-route-dot dashboard-route-dot-via" />{routeSource === "road" ? "Nearby" : "Approx. midpoint"} <strong>{routeViaPlace}</strong></span> : loadingRoutePlace ? <span className="dashboard-route-via-loading">Finding nearby village or city…</span> : null}
+                  <span><i className="dashboard-route-dot dashboard-route-dot-end" />Drop <strong>{to.split(",")[0]}</strong></span>
+                  <span className="dashboard-route-arrival"><strong>Est. {formatJourneyDuration(journeyDurationMinutes)}</strong> · Arrive {estimatedArrival}{routeDurationMinutes ? "" : " · approx."}</span>
+                  <span className="dashboard-route-tolls" aria-label={`Estimated tolls from ${from} to ${to}`}>
+                    <strong>Toll estimate · {from.split(",")[0]} → {to.split(",")[0]}</strong>
+                    <span>{tollEstimate.high ? `${formatRupees(tollEstimate.low)}–${formatRupees(tollEstimate.high)}` : "Check selected road"}</span>
+                  </span>
+                  {routeCoordinates && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${routeCoordinates.origin.lat},${routeCoordinates.origin.lng}%3B${routeCoordinates.destination.lat},${routeCoordinates.destination.lng}`} target="_blank" rel="noreferrer">Open map <ArrowRight size={14} /></a>}
+                </div>
+                <p className="dashboard-toll-disclaimer">Toll amount is a rough car estimate based on distance; actual plazas and rates depend on the selected road. Tolls are separate from the cab fare.</p>
+              </section>
+            )}
+
             <h2 style={styles.h2}>Choose your vehicle category</h2>
 
             {loadingPricing ? (
@@ -391,9 +536,22 @@ export default function Dashboard() {
                   return (
                     <div className="dashboard-vehicle-card" style={styles.vehicleCard} key={vehicle.id}>
                       <div style={styles.cardHeaderTop}><div style={styles.vehicleIcon}>🚕</div><span style={styles.categoryBadge}>Verified</span></div>
+                      <img
+                        className="dashboard-vehicle-photo"
+                        src={vehicle.vehicle_type?.toLowerCase().includes("7") ? "/images/gotrip-hills-suv.jpg" : "/images/gotrip-ghats-hero.jpg"}
+                        alt={vehicle.vehicle_type?.toLowerCase().includes("7") ? "Seven seater SUV on a green hillside road" : "Five seater sedan on a scenic road"}
+                        loading="lazy"
+                      />
                       <h3 style={styles.vehicleTitle}>{vehicle.vehicle_type}</h3>
                       <p style={styles.vehicleRate}>₹{rate.toFixed(2)} / KM</p>
                       <div style={styles.fareContainer}><span style={styles.fareLabel}>Total Fare</span><div className="dashboard-fare" style={styles.fare}>₹{fare.toLocaleString("en-IN")}</div></div>
+                      {tripType === "outstation" && (
+                        <div className="dashboard-vehicle-toll">
+                          <span>Estimated tolls</span>
+                          <strong>{tollEstimate.high ? `${formatRupees(tollEstimate.low)}–${formatRupees(tollEstimate.high)}` : "Check selected road"}</strong>
+                          <small>Separate from cab fare</small>
+                        </div>
+                      )}
                       <button type="button" className="dashboard-book-button" style={{ ...styles.primaryButton, ...styles.fullButton }} onClick={() => handleBookClick(vehicle)}>Book Now <ArrowRight size={16} /></button>
                     </div>
                   );
@@ -499,6 +657,12 @@ export default function Dashboard() {
                 </div>
                 <p style={{ fontSize: "11px", color: "#64748b", margin: "6px 0 0 0" }}>Scan using GPay, PhonePe, Paytm, or BHIM</p>
               </div>
+              {tripType === "outstation" && (
+                <div className="dashboard-payment-toll-summary">
+                  <div><span>Estimated tolls · {from.split(",")[0]} → {to.split(",")[0]}</span><strong>{tollEstimate.high ? `${formatRupees(tollEstimate.low)}–${formatRupees(tollEstimate.high)}` : "Check selected road"}</strong></div>
+                  <small>This estimate is not included in the cab fare or UPI advance. Pay actual tolls separately during the trip.</small>
+                </div>
+              )}
               <div style={styles.inputGroupWrapper}>
                 <label style={styles.fieldLabel}>Enter UPI Transaction Reference ID / UTR Number</label>
                 <input type="text" placeholder="e.g. 435678912345" value={transactionRef} onChange={(e) => setTransactionRef(e.target.value)} style={styles.dateInput} required />

@@ -10,9 +10,28 @@ const POPULAR_LOCATIONS = [
   "New Delhi, Delhi, India",
   "Pune, Maharashtra, India",
   "Kolkata, West Bengal, India",
+  "Mysuru, Karnataka, India",
+  "Mangaluru, Karnataka, India",
+  "Hubballi, Karnataka, India",
+  "Tumakuru, Karnataka, India",
+  "Tirupati, Andhra Pradesh, India",
+  "Vijayawada, Andhra Pradesh, India",
+  "Visakhapatnam, Andhra Pradesh, India",
+  "Coimbatore, Tamil Nadu, India",
+  "Madurai, Tamil Nadu, India",
+  "Kochi, Kerala, India",
+  "Thiruvananthapuram, Kerala, India",
+  "Goa, India",
+  "Nellore, Andhra Pradesh, India",
   "Hosur, Krishnagiri, Tamil Nadu, India",
   "Kavali, Sri Potti Sriramulu Nellore, Andhra Pradesh, India"
 ];
+
+function getLocalSuggestions(query) {
+  const normalized = query.trim().toLowerCase();
+  const matches = POPULAR_LOCATIONS.filter((location) => location.toLowerCase().includes(normalized));
+  return matches.length ? matches.slice(0, 5) : [`${query.trim()}, India`];
+}
 
 export default function LocationInput({ 
   label, 
@@ -51,35 +70,43 @@ export default function LocationInput({
   useEffect(() => {
     if (currentLocationOnly || !query.trim() || query.length < 2) {
       setOnlineSuggestions([]);
+      setIsSearchingOnline(false);
       return;
     }
 
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    const controller = new AbortController();
+    setOnlineSuggestions(getLocalSuggestions(query));
 
     searchTimeoutRef.current = setTimeout(async () => {
       try {
         setIsSearchingOnline(true);
         const response = await axios.get(
           `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&countrycodes=in&limit=5`,
-          { headers: { "User-Agent": "GoTripCabBookingApp/2.0" }, timeout: 3500 }
+          { headers: { "Accept-Language": "en" }, timeout: 6000, signal: controller.signal }
         );
 
         if (response.data && Array.isArray(response.data) && response.data.length > 0) {
           const formattedLocations = response.data.map((item) => item.display_name);
-          setOnlineSuggestions([...new Set(formattedLocations)]);
+          setOnlineSuggestions([...new Set([...getLocalSuggestions(query), ...formattedLocations])].slice(0, 6));
         } else {
           // Fallback to filtering popular locations if API returns empty
-          const filtered = POPULAR_LOCATIONS.filter(loc => loc.toLowerCase().includes(query.toLowerCase()));
+          const filtered = getLocalSuggestions(query);
           setOnlineSuggestions(filtered);
         }
       } catch (error) {
         // Fallback gracefully on 429 rate-limit or network timeout
-        const filtered = POPULAR_LOCATIONS.filter(loc => loc.toLowerCase().includes(query.toLowerCase()));
-        setOnlineSuggestions(filtered.length > 0 ? filtered : [query + ", India"]);
+        if (axios.isCancel(error) || error.name === "CanceledError") return;
+        setOnlineSuggestions(getLocalSuggestions(query));
       } finally {
         setIsSearchingOnline(false);
       }
-    }, 400);
+    }, 650);
+
+    return () => {
+      clearTimeout(searchTimeoutRef.current);
+      controller.abort();
+    };
 
   }, [query, currentLocationOnly]);
 
@@ -111,16 +138,16 @@ export default function LocationInput({
         try {
           const response = await axios.get(
             `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
-            { headers: { "User-Agent": "GoTripCabBookingApp/2.0" }, timeout: 4000 }
+          { headers: { "Accept-Language": "en" }, timeout: 6000 }
           );
 
-          const detectedPlace = response.data?.display_name || "Current Location";
+          const detectedPlace = response.data?.display_name || `Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`;
           setQuery(detectedPlace);
           onChange(detectedPlace);
           setIsOpen(false);
         } catch (error) {
           console.error("Reverse geocoding error:", error);
-          const fallbackCoordsText = `Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}`;
+          const fallbackCoordsText = `Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`;
           setQuery(fallbackCoordsText);
           onChange(fallbackCoordsText);
           setIsOpen(false);
@@ -138,13 +165,14 @@ export default function LocationInput({
   };
 
   return (
-    <div style={styles.wrapper} ref={wrapperRef}>
+    <div className="location-input-wrap" style={styles.wrapper} ref={wrapperRef}>
       {label && <label style={styles.label}>{label}</label>}
       
       <div style={styles.inputContainer}>
         <span style={styles.icon}>📍</span>
         <input
           type="text"
+          className="location-input-control"
           style={styles.input}
           value={query}
           onChange={handleInputChange}
@@ -155,7 +183,7 @@ export default function LocationInput({
       </div>
 
       {isOpen && (
-        <ul style={styles.dropdown}>
+        <ul className="location-suggestions" style={styles.dropdown}>
           {showCurrentLocation && (
             <>
               <li
@@ -173,9 +201,9 @@ export default function LocationInput({
           )}
 
           {!currentLocationOnly && (
-            isSearchingOnline ? (
-              <li style={styles.loadingItem}>Searching locations...</li>
-            ) : onlineSuggestions.length > 0 ? (
+            <>
+              {isSearchingOnline && <li style={styles.loadingItem}>Checking more locations online…</li>}
+              {onlineSuggestions.length > 0 ? (
               onlineSuggestions.map((item, index) => (
                 <li
                   key={index}
@@ -194,9 +222,10 @@ export default function LocationInput({
               >
                 📍 Use custom address: "{query}"
               </li>
-            ) : (
+              ) : (
               <li style={styles.noResultItem}>Type any city, town, or address...</li>
-            )
+              )}
+            </>
           )}
         </ul>
       )}

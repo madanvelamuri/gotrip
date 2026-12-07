@@ -996,6 +996,16 @@ a {
 
 .dashboard-vehicle-card h3 { letter-spacing: -.2px; }
 .dashboard-vehicle-card .fare { color: #225dcf !important; }
+.dashboard-vehicle-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  margin: 14px 0 18px;
+  border: 1px solid #e6ece5;
+  border-radius: 14px;
+  object-fit: cover;
+  background: #edf2e9;
+}
 .dashboard-book-button {
   display: flex;
   align-items: center;
@@ -2181,3 +2191,109 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .customer-modal-overlay, .customer-modal-card, .customer-modal-card * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.location-input-wrap { z-index: 5; }
+.location-input-control { transition: border-color .18s ease, box-shadow .18s ease, background .18s ease; }
+.location-input-control:focus { border-color: #72a887 !important; box-shadow: 0 0 0 4px rgba(47, 117, 77, .1); background: #fff !important; }
+.location-suggestions {
+  border-color: #e0e9dc !important;
+  border-radius: 13px !important;
+  padding: 6px !important;
+  box-shadow: 0 18px 38px rgba(24, 56, 36, .16) !important;
+}
+.location-suggestions li { border-radius: 9px; }
+.location-suggestions li[style*="cursor: pointer"] { transition: background-color .15s ease, color .15s ease; }
+.dashboard-route-map {
+  margin: -17px 0 25px;
+  padding: 15px 18px 12px;
+  overflow: hidden;
+  border: 1px solid #dfe8d9;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #f7faf3, #eef4e8);
+}
+.dashboard-route-map-heading,
+.dashboard-route-map-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.dashboard-route-map-heading > div { display: grid; gap: 4px; }
+.dashboard-route-map-heading > div > span { color: #728675; font-size: 10px; font-weight: 800; letter-spacing: 1.1px; }
+.dashboard-route-map-heading strong { display: flex; align-items: center; gap: 7px; color: #294332; font-size: 14px; }
+.dashboard-route-map-heading strong svg { color: #528158; }
+.dashboard-route-map-distance { flex: 0 0 auto; padding: 7px 10px; border: 1px solid #dce8d5; border-radius: 99px; background: rgba(255,255,255,.7); color: #52715b; font-size: 11px; font-weight: 700; }
+.dashboard-route-map-svg { display: block; width: 100%; height: 148px; margin: 8px 0 5px; overflow: visible; border-radius: 12px; background-color: #f1f5eb; background-image: linear-gradient(35deg, transparent 48%, rgba(152,175,143,.14) 49%, rgba(152,175,143,.14) 50%, transparent 51%), linear-gradient(145deg, transparent 43%, rgba(152,175,143,.11) 44%, rgba(152,175,143,.11) 45%, transparent 46%); background-size: 70px 55px, 88px 72px; }
+.dashboard-route-map-road { fill: none; stroke: #d9e4d2; stroke-width: 8; stroke-linecap: round; }
+.dashboard-route-map-path { fill: none; stroke: #26754f; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 2px rgba(37, 88, 59, .25)); }
+.dashboard-route-map-path.is-estimated-route { stroke: #b88a4a; stroke-dasharray: 9 8; filter: none; }
+.dashboard-route-map-path.is-road-route { animation: dashboard-route-draw 900ms ease-out both; }
+@keyframes dashboard-route-draw { from { stroke-dasharray: 1 1800; } to { stroke-dasharray: 1800 0; } }
+.dashboard-route-map-start { fill: #fff; stroke: #248154; stroke-width: 5; }
+.dashboard-route-map-end { fill: #fff; stroke: #db714d; stroke-width: 5; }
+.dashboard-route-map-footer { color: #728174; font-size: 11px; }
+.dashboard-route-map-footer > span { display: inline-flex; align-items: center; gap: 6px; }
+.dashboard-route-map-footer strong { color: #405744; }
+.dashboard-route-map-footer a { display: inline-flex; align-items: center; gap: 5px; color: #286f4b; font-weight: 800; text-decoration: none; }
+.dashboard-route-map-footer a:hover { text-decoration: underline; }
+.dashboard-route-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.dashboard-route-dot-start { background: #248154; }
+.dashboard-route-dot-end { background: #db714d; }
+.dashboard-route-dot-via { background: #85a14c; }
+.dashboard-route-map-footer .dashboard-route-via {
+  padding: 6px 9px;
+  border: 1px solid #dfe8d9;
+  border-radius: 9px;
+  background: rgba(255,255,255,.72);
+  color: #546b57;
+}
+.dashboard-route-map-footer .dashboard-route-via strong { color: #2c6845; }
+.dashboard-route-map-footer .dashboard-route-via-loading { color: #718273; font-size: 10px; }
+@media (max-width: 620px) {
+  .dashboard-route-map { padding: 13px 12px 11px; }
+  .dashboard-route-map-heading { align-items: flex-start; flex-direction: column; }
+  .dashboard-route-map-svg { height: 118px; }
+  .dashboard-route-map-footer { flex-wrap: wrap; justify-content: flex-start; }
+}
+.dashboard-route-map-footer .dashboard-route-tolls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  padding: 6px 9px;
+  border: 1px solid #dfe8d9;
+  border-radius: 9px;
+  background: rgba(255,255,255,.72);
+  color: #45624d;
+}
+.dashboard-route-map-footer .dashboard-route-tolls strong { color: #294b35; }
+.dashboard-toll-disclaimer { margin: 8px 0 0; color: #7d8a7b; font-size: 10px; line-height: 1.5; }
+.dashboard-vehicle-toll {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e1e9dc;
+  border-radius: 11px;
+  background: #f7faf4;
+}
+.dashboard-vehicle-toll > span { color: #6d806f; font-size: 11px; font-weight: 700; }
+.dashboard-vehicle-toll > strong { color: #31563b; font-size: 12px; }
+.dashboard-vehicle-toll > small { grid-column: 1 / -1; color: #839084; font-size: 10px; }
+.dashboard-payment-toll-summary {
+  padding: 13px 15px;
+  border: 1px solid #dfe8d9;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #f7faf4, #eef4e8);
+}
+.dashboard-payment-toll-summary > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; color: #546b57; font-size: 12px; font-weight: 700; }
+.dashboard-payment-toll-summary strong { color: #2c6845; white-space: nowrap; }
+.dashboard-payment-toll-summary small { display: block; margin-top: 7px; color: #748275; font-size: 11px; line-height: 1.5; }
+@media (max-width: 560px) {
+  .dashboard-payment-toll-summary > div { flex-direction: column; gap: 5px; }
+  .dashboard-vehicle-toll { padding: 9px 10px; }
+}
+.dashboard-route-map-footer .dashboard-route-arrival {
+  padding: 6px 9px;
+  border: 1px solid #dfe8d9;
+  border-radius: 9px;
+  background: rgba(255,255,255,.72);
+  color: #546b57;
+}
+.dashboard-route-map-footer .dashboard-route-arrival strong { color: #2c6845; }
