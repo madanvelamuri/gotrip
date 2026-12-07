@@ -4,6 +4,8 @@ import {
   Route,
   Navigate,
 } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
 
 import Home from "./pages/Home";
 import About from "./pages/About";
@@ -49,10 +51,37 @@ function AdminRoute({ children }) {
   return children;
 }
 
+function ThemeToggle() {
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem("gotrip-theme") === "dark" ? "dark" : "light"; }
+    catch { return "light"; }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("gotrip-theme", theme); } catch { /* Theme still applies for this session. */ }
+  }, [theme]);
+
+  const dark = theme === "dark";
+  return (
+    <button
+      type="button"
+      className="theme-mode-toggle"
+      onClick={() => setTheme(current => current === "dark" ? "light" : "dark")}
+      aria-label={`Switch to ${dark ? "light" : "dark"} mode`}
+      aria-pressed={dark}
+      title={`Switch to ${dark ? "light" : "dark"} mode`}
+    >
+      {dark ? <Sun size={17} /> : <Moon size={17} />}
+      <span>{dark ? "Light mode" : "Dark mode"}</span>
+    </button>
+  );
+}
+
 function App() {
   return (
     <BrowserRouter>
-
+      <ThemeToggle />
       <Routes>
 
         {/* =========================

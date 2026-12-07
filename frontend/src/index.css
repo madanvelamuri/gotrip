@@ -437,6 +437,8 @@ a {
 .sidebar-mobile-bar { border-bottom-color: #e4e9df; }
 
 .homePage.has-sidebar { background: var(--gotrip-paper) !important; }
+body { -webkit-user-select: none; user-select: none; }
+input,textarea,select,[contenteditable="true"] { -webkit-user-select: text; user-select: text; }
 .homePage .hero {
   position: relative;
   display: grid !important;
@@ -2386,19 +2388,41 @@ a {
 .explore-places-disclaimer { margin: 17px 2px 0; color: #849082; font-size: 10px; line-height: 1.5; }
 @media (max-width: 1120px) { .explore-place-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 760px) {
-  .explore-destinations-main { padding: 18px 14px 42px; }
+  .explore-destinations-page.has-sidebar { min-height: 100vh; min-height: 100dvh; -webkit-text-size-adjust: 100%; }
+  .explore-destinations-main { min-height: calc(100vh - 58px); min-height: calc(100dvh - 58px); padding: calc(18px + env(safe-area-inset-top, 0px)) 14px calc(42px + env(safe-area-inset-bottom, 0px)); }
   .explore-destinations-hero { min-height: 295px; align-items: flex-start; flex-direction: column; justify-content: center; padding: 25px 22px; border-radius: 19px; }
   .explore-hero-content h1 { font-size: 36px; }
   .explore-hero-stamp { display: none; }
   .explore-places-section { margin-top: 26px; }
   .explore-places-heading { align-items: stretch; flex-direction: column; gap: 14px; }
-  .explore-places-search { width: auto; }
-  .explore-radius-bar { align-items: flex-start; flex-direction: column; }
+  .explore-places-search { width: auto; min-height: 46px; }
+  .explore-places-search input { min-width: 0; font-size: 16px; }
+  .explore-radius-bar { align-items: stretch; flex-direction: column; gap: 10px; }
+  .explore-radius-bar > div { min-height: 28px; line-height: 1.45; }
+  .explore-radius-bar > button { min-height: 46px; font-size: 12px; }
+  .explore-place-filters button { min-height: 44px; padding: 0 14px; font-size: 12px; }
+  .explore-visit-button { min-height: 48px; }
+  .explore-place-links a { min-height: 40px; }
 }
 @media (max-width: 520px) {
   .explore-place-grid { grid-template-columns: 1fr; gap: 13px; }
   .explore-place-filters { flex-wrap: wrap; }
   .explore-place-filters > span { width: 100%; margin: 2px 0 0; }
+  .explore-destinations-main { padding-right: 12px; padding-left: 12px; }
+  .explore-destinations-hero { min-height: 280px; padding: 23px 19px; }
+  .explore-hero-content h1 { font-size: clamp(32px,9vw,38px); letter-spacing: -1.1px; }
+  .explore-hero-content > p { font-size: 13px; }
+  .explore-hero-note { font-size: 11px; }
+  .explore-place-cover { height: clamp(150px,48vw,205px); }
+  .explore-place-body { padding: 15px; }
+  .explore-place-body h3 { min-height: 0; font-size: 16px; }
+  .explore-place-location,.explore-place-distance,.explore-place-body > p,.explore-place-links a { font-size: 12px; }
+  .explore-place-body > p { min-height: 0; }
+  .explore-place-filters > span { font-size: 11px; line-height: 1.5; }
+}
+@media (max-width: 760px) and (hover: none) {
+  .explore-place-card:hover { transform: none; }
+  .explore-place-card:hover .explore-place-cover-image { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .explore-place-card,.explore-visit-spinner { animation: none; } }
 .dashboard-route-map-footer .dashboard-route-arrival {
@@ -2409,3 +2433,44 @@ a {
   color: #546b57;
 }
 .dashboard-route-map-footer .dashboard-route-arrival strong { color: #2c6845; }
+
+/* Site-wide theme control and dark mode */
+.theme-mode-toggle { position: fixed; z-index: 1200; top: max(14px,env(safe-area-inset-top,0px)); right: max(16px,env(safe-area-inset-right,0px)); display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 0 13px; color: #284438; background: rgba(255,255,255,.94); border: 1px solid rgba(210,222,211,.9); border-radius: 99px; box-shadow: 0 7px 22px rgba(24,48,32,.15); font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; backdrop-filter: blur(12px); transition: transform .16s ease,background .16s ease,color .16s ease; }
+.theme-mode-toggle:hover { transform: translateY(-1px); }
+.theme-mode-toggle svg { color: #3c7656; }
+html[data-theme="dark"] { color-scheme: dark; background: #0f1511; }
+html[data-theme="dark"] body { color: #e5ece6; background: #0f1511; }
+html[data-theme="dark"] .theme-mode-toggle { color: #f0f4ef; background: rgba(25,37,30,.95); border-color: #3a4a3e; box-shadow: 0 7px 24px rgba(0,0,0,.35); }
+html[data-theme="dark"] .theme-mode-toggle svg { color: #e5d28c; }
+html[data-theme="dark"] :is(.homePage,.dashboard-page,.explore-destinations-page,.bookings-page,.profile-page,.admin-page,.about-page) { color: #e5ece6 !important; background-color: #101813 !important; }
+html[data-theme="dark"] .gotrip-sidebar { color: #e4ece5; background: linear-gradient(180deg,#141e18,#101813); border-color: #2b392f; box-shadow: 7px 0 28px rgba(0,0,0,.22); }
+html[data-theme="dark"] .sidebar-mobile-bar { color: #e4ece5; background: rgba(20,30,24,.96); border-color: #2b392f; }
+html[data-theme="dark"] :is(.sidebar-brand,.sidebar-welcome-copy strong) { color: #e8efe9; }
+html[data-theme="dark"] :is(.sidebar-link,.sidebar-link svg,.sidebar-welcome-copy span,.sidebar-section-label,.sidebar-version) { color: #a6b5a9; }
+html[data-theme="dark"] .sidebar-link:hover { color: #dcebdc; background: #203127; border-color: #304438; }
+html[data-theme="dark"] .sidebar-link.is-active { color: #c7ebd1; background: #20392a; border-color: #355640; }
+html[data-theme="dark"] :is(.sidebar-welcome,.sidebar-help-card) { color: #dce7dc; background: #1a2a1e; border-color: #344834; }
+html[data-theme="dark"] .sidebar-mobile-menu { color: #dce7dc; background: #203127; border-color: #35473a; }
+html[data-theme="dark"] :is(.homePage .pricing,.homePage .about,.dashboard-main,.bookings-page,.profile-page,.admin-page,.about-main,.explore-destinations-main) { color: #e5ece6 !important; background: #101813 !important; }
+html[data-theme="dark"] :is(.homePage .priceCard,.homePage .aboutCardContainer,.dashboard-booking-card,.dashboard-trip-tabs,.dashboard-vehicle-card,.dashboard-route-place-card,.bookings-summary > div,.bookings-filters,.bookings-list .booking-card,.booking-inspection-modal,.profile-hero-card,.profile-info-card,.profile-overview-card,.profile-container > section,.admin-stats > div,.admin-table-wrapper,.about-value-card,.about-inquiry-card,.explore-place-card,.explore-radius-bar,.explore-places-search,.explore-places-empty,.admin-modal-overlay > div,.admin-pricing-card) { color: #e3ebe4 !important; background: #18231c !important; border-color: #334438 !important; box-shadow: 0 10px 28px rgba(0,0,0,.18) !important; }
+html[data-theme="dark"] :is(.homePage .pricing h2,.home-fleet-copy h3,.dashboard-inspiration-heading h2,.dashboard-trip-copy strong,.dashboard-results-dialog-header h2,.dashboard-results-dialog > h2,.dashboard-vehicle-card h3,.bookings-heading h1,.booking-card h3,.booking-inspection-modal h2,.profile-heading h1,.profile-heading h2,.profile-hero-card h2,.profile-info-card h3,.profile-overview-card h3,.admin-heading h1,.admin-stats strong,.about-hero-copy h1,.about-contact-copy h2,.about-form-heading h3,.explore-places-heading h2,.explore-place-body h3) { color: #e8efe9 !important; }
+html[data-theme="dark"] :is(.homePage .pricing p,.home-fleet-copy p,.dashboard-trip-copy small,.dashboard-inspiration-heading p,.dashboard-results-dialog-header p,.dashboard-subtitle,.bookings-heading p,.profile-heading p,.admin-heading p,.about-hero-copy p,.about-contact-copy p,.about-value-card p,.explore-places-heading p,.explore-place-body > p,.explore-places-disclaimer) { color: #aab8ac !important; }
+html[data-theme="dark"] :is(.dashboard-results-dialog,.dashboard-results-dialog .dashboard-date-section,.dashboard-results-dialog .dashboard-route-summary,.dashboard-results-dialog .dashboard-vehicle-card,.dashboard-results-dialog [role="status"],.customer-modal-card,.admin-feedback-modal,.about-inquiry-card) { color: #e3ebe4 !important; background: #18231c !important; border-color: #334438 !important; }
+html[data-theme="dark"] :is(.customer-modal-card > div:first-child,.customer-modal-card > div:last-child,.booking-inspection-header,.booking-inspection-footer) { background: #1d2b21 !important; border-color: #34473a !important; }
+html[data-theme="dark"] :is(input,textarea,select) { color-scheme: dark; color: #e7eee8 !important; background-color: #111b15 !important; border-color: #3a4b3d !important; }
+html[data-theme="dark"] :is(input,textarea,select)::placeholder { color: #8d9d90 !important; }
+html[data-theme="dark"] :is(.bookings-filters input,.profile-container input,.profile-container select,.about-inquiry-card input,.about-inquiry-card select,.about-inquiry-card textarea,.customer-modal-card input,.customer-modal-card select,.customer-modal-card textarea,.auth-card form input) { color: #e7eee8 !important; background: #111b15 !important; border-color: #3a4b3d !important; }
+html[data-theme="dark"] :is(.auth-page,.auth-card) { color: #e5ece6 !important; background-color: #111a14 !important; }
+html[data-theme="dark"] .auth-card { background: rgba(24,35,28,.97) !important; border-color: #34473a !important; }
+html[data-theme="dark"] :is(.auth-card h1,.auth-brand,.auth-card form label) { color: #e5ece6 !important; }
+html[data-theme="dark"] .auth-card .authSwitch { border-color: #34473a !important; }
+html[data-theme="dark"] :is(.bookings-filters button,.explore-place-filters button,.explore-radius-bar > button,.dashboard-results-close,.profile-cancel-button,.booking-details-button) { color: #d7e4d8 !important; background: #223127 !important; border-color: #3a4b3d !important; }
+html[data-theme="dark"] .explore-place-filters button.is-active { color: #fff !important; background: #28734f !important; border-color: #28734f !important; }
+html[data-theme="dark"] :is(.admin-page table,.admin-page th,.admin-page td,.admin-feedback-table th,.admin-feedback-table td) { color: #dce6dd !important; border-color: #35453a !important; }
+html[data-theme="dark"] :is(.admin-page th,.admin-feedback-table th) { background: #1d2b21 !important; }
+html[data-theme="dark"] .admin-page tbody tr:hover { background: #1a281e !important; }
+html[data-theme="dark"] .dashboard-route-summary { color: #e3ebe4 !important; background: #1a281e !important; }
+html[data-theme="dark"] .dashboard-route-map { background: #1b2a20 !important; border-color: #3a4b3d !important; }
+html[data-theme="dark"] :is(.dashboard-route-map-heading,.dashboard-route-map-footer) { color: #dce6dd !important; }
+html[data-theme="dark"] :is(.homePage .priceCard strong,.dashboard-results-dialog .dashboard-vehicle-rate,.explore-place-location,.explore-place-distance) { color: #b7d9bd !important; }
+@media (max-width: 760px) { .theme-mode-toggle { top: calc(env(safe-area-inset-top,0px) + 9px); right: 12px; min-height: 38px; padding: 0 11px; } }
