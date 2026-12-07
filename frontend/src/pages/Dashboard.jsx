@@ -3,23 +3,6 @@ import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import LocationInput from "../components/LocationInput";
 
-const loaderKeyframes = `
-@keyframes bounceCar {
-  0% { transform: translateX(-40px); }
-  100% { transform: translateX(40px); }
-}
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-`;
-
-if (typeof document !== "undefined") {
-  const styleEl = document.createElement("style");
-  styleEl.innerHTML = loaderKeyframes;
-  document.head.appendChild(styleEl);
-}
-
 function getStoredUser() {
   try {
     return JSON.parse(localStorage.getItem("user") || "null");
@@ -51,6 +34,7 @@ export default function Dashboard() {
   const [distance, setDistance] = useState(0);
   const [pricing, setPricing] = useState([]);
   const [searched, setSearched] = useState(false);
+  const [searchingRoute, setSearchingRoute] = useState(false);
   const [loadingPricing, setLoadingPricing] = useState(true);
   const [bookingVehicle, setBookingVehicle] = useState(null);
 
@@ -137,15 +121,18 @@ export default function Dashboard() {
 
   async function searchRoute(e) {
     e.preventDefault();
+    if (searchingRoute) return;
     if (!from.trim()) { alert("Please enter your pickup location."); return; }
 
     if (tripType === "outstation") {
       if (!to.trim()) { alert("Please select a destination location."); return; }
+      setSearchingRoute(true);
       try {
         const response = await API.post("/location/calculate-distance", { origin: from.trim(), destination: to.trim() });
         setDistance(response.data.distanceKm);
         setSearched(true);
       } catch (error) { alert("Could not calculate exact route distance."); }
+      finally { setSearchingRoute(false); }
     } else {
       let packageKm = 40;
       if (localPackage === "8_80") packageKm = 80;
@@ -292,10 +279,14 @@ export default function Dashboard() {
             <p style={styles.heroSubtitle}>Experience safe, comfortable, and transparent outstation and local city rides.</p>
           </div>
 
-          <div style={styles.bookingBox}>
-            <div style={styles.tripTabs}>
-              <button type="button" style={{ ...styles.tripTabBtn, ...(tripType === "outstation" ? styles.tripTabActive : {}) }} onClick={() => { setTripType("outstation"); setSearched(false); }}>🚗 Outstation Cabs</button>
-              <button type="button" style={{ ...styles.tripTabBtn, ...(tripType === "local" ? styles.tripTabActive : {}) }} onClick={() => { setTripType("local"); setSearched(false); }}>🏙 Local City Rentals</button>
+          <div className="dashboard-booking-card" style={styles.bookingBox}>
+            <div className="dashboard-trip-tabs" style={styles.tripTabs} role="group" aria-label="Choose your trip type">
+              <button type="button" className="dashboard-trip-option" aria-pressed={tripType === "outstation"} style={{ ...styles.tripTabBtn, ...(tripType === "outstation" ? styles.tripTabActive : {}) }} onClick={() => { setTripType("outstation"); setSearched(false); }}>
+                <span className="dashboard-trip-icon" aria-hidden="true">🚗</span><span className="dashboard-trip-copy"><strong>Outstation Cabs</strong><small>One-way and round trips</small></span>
+              </button>
+              <button type="button" className="dashboard-trip-option" aria-pressed={tripType === "local"} style={{ ...styles.tripTabBtn, ...(tripType === "local" ? styles.tripTabActive : {}) }} onClick={() => { setTripType("local"); setSearched(false); }}>
+                <span className="dashboard-trip-icon" aria-hidden="true">🏙️</span><span className="dashboard-trip-copy"><strong>Local City Rentals</strong><small>Hourly and full-day packages</small></span>
+              </button>
             </div>
 
             <form style={styles.routeForm} onSubmit={searchRoute}>
@@ -322,7 +313,9 @@ export default function Dashboard() {
                   </div>
                 )}
               </div>
-              <button type="submit" style={styles.primaryButton}>{tripType === "outstation" ? "🔍 Search Outstation Cabs" : "⚡ Check Local Rates"}</button>
+              <button type="submit" className="dashboard-search-button" style={{ ...styles.primaryButton, ...(searchingRoute ? styles.buttonDisabled : {}) }} disabled={searchingRoute} aria-busy={searchingRoute}>
+                {searchingRoute ? <><span className="dashboard-button-spinner" aria-hidden="true" />Calculating your route…</> : tripType === "outstation" ? "🔍 Search Outstation Cabs" : "⚡ Check Local Rates"}
+              </button>
             </form>
 
             {searched && (
@@ -339,7 +332,7 @@ export default function Dashboard() {
 
       <main style={styles.dashboardMain}>
         {searched && (
-          <section style={styles.resultsSection}>
+          <section className="dashboard-results-enter" style={styles.resultsSection}>
             <div style={styles.routeSummary}>
               <div style={styles.routePoints}>
                 <span style={styles.routePointLabel}>{tripType === "outstation" ? "Selected Route:" : "Rental Package:"}</span>
@@ -352,7 +345,7 @@ export default function Dashboard() {
             <h2 style={styles.h2}>Choose your vehicle category</h2>
 
             {loadingPricing ? (
-              <div style={styles.messageBox}><div style={styles.funnyLoaderContainer}><div style={styles.carMovingIcon}>🚗💨</div><div style={styles.loadingSpinner}></div></div><p style={styles.messageText}>Scanning highway fleets...</p></div>
+              <div style={styles.messageBox} role="status" aria-live="polite"><div style={styles.funnyLoaderContainer}><div className="dashboard-car-loader" style={styles.carMovingIcon} aria-hidden="true">🚗💨</div><div className="dashboard-pricing-spinner" style={styles.loadingSpinner} aria-hidden="true" /></div><p style={styles.messageText}>Scanning highway fleets...</p></div>
             ) : pricing.length === 0 ? (
               <div style={styles.messageBox}><p style={styles.messageText}>No vehicles available.</p></div>
             ) : (
@@ -770,9 +763,9 @@ const styles = {
   fare: { fontSize: "24px", fontWeight: "800", color: "#2563eb" },
   messageBox: { backgroundColor: "#ffffff", padding: "60px 20px", borderRadius: "20px", border: "1px solid #e2e8f0", textAlign: "center", boxShadow: "0 10px 30px rgba(0, 0, 0, 0.03)" },
   funnyLoaderContainer: { position: "relative", height: "50px", marginBottom: "16px", display: "flex", alignItems: "center", justifyContent: "center" },
-  carMovingIcon: { fontSize: "24px", position: "absolute", animation: "bounceCar 1s infinite alternate ease-in-out" },
+  carMovingIcon: { fontSize: "24px", position: "absolute" },
   messageText: { fontSize: "16px", fontWeight: "800", color: "#0f172a", margin: 0 },
-  loadingSpinner: { width: "50px", height: "50px", border: "4px solid #e2e8f0", borderTopColor: "#2563eb", borderRadius: "50%", animation: "spin 0.8s linear infinite" },
+  loadingSpinner: { width: "50px", height: "50px", border: "4px solid #e2e8f0", borderTopColor: "#2563eb", borderRadius: "50%" },
   modalOverlay: { position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", backgroundColor: "rgba(15, 23, 42, 0.65)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: "20px" },
   modalCard: { backgroundColor: "#ffffff", width: "100%", maxWidth: "540px", borderRadius: "24px", overflow: "hidden" },
   modalHeader: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "24px 28px", borderBottom: "1px solid #e2e8f0", backgroundColor: "#f8fafc" },
