@@ -2473,4 +2473,16 @@ html[data-theme="dark"] .dashboard-route-summary { color: #e3ebe4 !important; ba
 html[data-theme="dark"] .dashboard-route-map { background: #1b2a20 !important; border-color: #3a4b3d !important; }
 html[data-theme="dark"] :is(.dashboard-route-map-heading,.dashboard-route-map-footer) { color: #dce6dd !important; }
 html[data-theme="dark"] :is(.homePage .priceCard strong,.dashboard-results-dialog .dashboard-vehicle-rate,.explore-place-location,.explore-place-distance) { color: #b7d9bd !important; }
+html[data-theme="dark"] .dashboard-field > label { color: #dce9dd !important; }
+html[data-theme="dark"] .dashboard-field input,html[data-theme="dark"] .dashboard-field select { color: #eef4ee !important; background: #111b15 !important; border-color: #3a4b3d !important; }
+html[data-theme="dark"] .dashboard-field input::placeholder { color: #a5b2a7 !important; opacity: 1; }
+html[data-theme="dark"] .dashboard-field > div > div > span { color: #b8c7ba !important; }
+html[data-theme="dark"] .dashboard-trip-option { color: #c7d6c9 !important; background: transparent !important; }
+html[data-theme="dark"] .dashboard-trip-option[aria-pressed="true"] { color: #eff8f0 !important; background: #2a4935 !important; box-shadow: 0 3px 12px rgba(0,0,0,.24) !important; }
+html[data-theme="dark"] .dashboard-trip-option[aria-pressed="true"] .dashboard-trip-copy strong { color: #eff8f0 !important; }
+html[data-theme="dark"] .dashboard-trip-copy small { color: #aebdaf !important; }
+html[data-theme="dark"] .dashboard-trip-option[aria-pressed="true"] .dashboard-trip-copy small { color: #cfddcf !important; }
+html[data-theme="dark"] :is(.homePage,.dashboard-page,.explore-destinations-page,.bookings-page,.profile-page,.admin-page,.about-page,.auth-page) :is(h1,h2,h3,h4,h5,h6,strong,b) :not(button *) { color: #edf3ed !important; }
+html[data-theme="dark"] :is(.homePage,.dashboard-page,.explore-destinations-page,.bookings-page,.profile-page,.admin-page,.about-page,.auth-page) :is(p,label,small,td,th,li,dt,dd,span) :not(button *) { color: #c1cec3 !important; }
+html[data-theme="dark"] :is(.homePage,.dashboard-page,.explore-destinations-page,.bookings-page,.profile-page,.admin-page,.about-page,.auth-page) a:not(button a) { color: #a9dcb4 !important; }
 @media (max-width: 760px) { .theme-mode-toggle { top: calc(env(safe-area-inset-top,0px) + 9px); right: 12px; min-height: 38px; padding: 0 11px; } }
