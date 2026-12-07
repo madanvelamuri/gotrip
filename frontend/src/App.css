@@ -92,14 +92,7 @@ body {
   padding: 100px 7%;
   display: flex;
   align-items: center;
-  background:
-    linear-gradient(
-      90deg,
-      rgba(255,255,255,0.96),
-      rgba(255,255,255,0.65),
-      rgba(255,255,255,0.15)
-    ),
-    url("./assets/hero.png") center/cover no-repeat;
+  background: linear-gradient(120deg, #0f172a 0%, #1e3a8a 56%, #2563eb 100%);
 }
 
 .hero h1 {

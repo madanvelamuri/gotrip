@@ -24,6 +24,7 @@ const pendingSignups = new Map();
 const pendingResets = new Map();
 
 const OTP_EXPIRY = 5 * 60 * 1000;
+const OTP_RESEND_COOLDOWN = 30 * 1000;
 const RESET_OTP_EXPIRY = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 
@@ -77,10 +78,15 @@ async function sendOTPEmail(email, otp, purpose = "signup") {
 
   const isReset = purpose === "reset";
 
+  const sender = process.env.EMAIL_FROM?.trim();
+  if (!sender) {
+    throw new Error(
+      "EMAIL_FROM is required when Resend is configured and must use a domain verified with Resend."
+    );
+  }
+
   const { data, error } = await resend.emails.send({
-    from:
-      process.env.EMAIL_FROM ||
-      "GoTrip Support <onboarding@resend.dev>",
+    from: sender,
 
     to: [email],
 
@@ -180,6 +186,15 @@ router.post("/signup-send-otp", async (req, res) => {
       });
     }
 
+    const pendingSignup = pendingSignups.get(cleanEmail);
+    if (pendingSignup && Date.now() < pendingSignup.resendAvailableAt) {
+      return res.status(429).json({
+        success: false,
+        message: "Please wait before requesting another code.",
+        retryAfterSeconds: Math.ceil((pendingSignup.resendAvailableAt - Date.now()) / 1000),
+      });
+    }
+
     // Hash password before temporary storage
 
     const passwordHash = await bcrypt.hash(password, 12);
@@ -193,6 +208,7 @@ router.post("/signup-send-otp", async (req, res) => {
       email: cleanEmail,
       mobile: cleanMobile,
       expiresAt: Date.now() + OTP_EXPIRY,
+      resendAvailableAt: Date.now() + OTP_RESEND_COOLDOWN,
       attempts: 0,
     });
 
@@ -201,17 +217,31 @@ router.post("/signup-send-otp", async (req, res) => {
     } catch (emailError) {
       pendingSignups.delete(cleanEmail);
 
-      console.error("SIGNUP OTP EMAIL ERROR:", emailError.message);
+      console.error("SIGNUP OTP EMAIL ERROR:", {
+        message: emailError.message,
+        name: emailError.name,
+        statusCode: emailError.statusCode,
+      });
+
+      const isSenderRestriction = Number(emailError.statusCode ?? emailError.status) === 403;
+      const message = isSenderRestriction
+        ? "Resend rejected this email. Verify a domain in Resend and set EMAIL_FROM to an address on that domain. The shared onboarding@resend.dev sender can only deliver to the Resend account owner's email."
+        : "Unable to send OTP email. Please try again later.";
 
       return res.status(502).json({
         success: false,
-        message: "Unable to send OTP email. Please try again later.",
+        message,
+        ...(process.env.NODE_ENV === "production"
+          ? {}
+          : { detail: emailError.message }),
       });
     }
 
     return res.status(200).json({
       success: true,
       message: "Signup OTP sent successfully.",
+      expiresInSeconds: OTP_EXPIRY / 1000,
+      resendAfterSeconds: OTP_RESEND_COOLDOWN / 1000,
     });
 
   } catch (error) {

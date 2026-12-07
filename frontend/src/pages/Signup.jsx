@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 
@@ -18,6 +18,13 @@ export default function SignUp() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendSeconds, setResendSeconds] = useState(0);
+
+  useEffect(() => {
+    if (resendSeconds <= 0) return undefined;
+    const timer = window.setTimeout(() => setResendSeconds((seconds) => seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendSeconds]);
 
   const handleChange = (e) => {
     setForm({
@@ -62,18 +69,20 @@ export default function SignUp() {
 
     try {
       const response = await API.post("/auth/signup-send-otp", {
-        name: form.name,
-        email: form.email,
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
         mobile: form.mobile || null,
         password: form.password,
       });
 
       setSuccess(response.data.message || "OTP sent successfully to your email.");
+      setResendSeconds(response.data.resendAfterSeconds || 30);
       setIsOtpStep(true); // Switch to the OTP input screen
     } catch (err) {
       console.error("OTP send error:", err);
       setError(
-        err.response?.data?.message || "Failed to send OTP. Please try again."
+        [err.response?.data?.message, err.response?.data?.detail].filter(Boolean).join(" ") ||
+          "Failed to send OTP. Please try again."
       );
     } finally {
       setLoading(false);
@@ -86,8 +95,8 @@ export default function SignUp() {
     setError("");
     setSuccess("");
 
-    if (!otp.trim()) {
-      setError("Please enter the OTP code.");
+    if (!/^\d{6}$/.test(otp)) {
+      setError("Enter the 6-digit code from your email.");
       return;
     }
 
@@ -95,8 +104,8 @@ export default function SignUp() {
 
     try {
       const response = await API.post("/auth/verify-otp-signup", {
-        email: form.email,
-        otp: otp.trim(),
+        email: form.email.trim().toLowerCase(),
+        otp,
       });
 
       setSuccess("Account verified and created successfully!");
@@ -124,6 +133,32 @@ export default function SignUp() {
       console.error("Verification error:", err);
       setError(
         err.response?.data?.message || "Invalid OTP code. Please check and try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setError("");
+    setSuccess("");
+    setLoading(true);
+    try {
+      const response = await API.post("/auth/signup-send-otp", {
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        mobile: form.mobile || null,
+        password: form.password,
+      });
+      setOtp("");
+      setResendSeconds(response.data.resendAfterSeconds || 30);
+      setSuccess("A new verification code has been sent.");
+    } catch (err) {
+      const retryAfter = err.response?.data?.retryAfterSeconds;
+      if (retryAfter) setResendSeconds(retryAfter);
+      setError(
+        [err.response?.data?.message, err.response?.data?.detail].filter(Boolean).join(" ") ||
+          "Could not resend the code. Please try again."
       );
     } finally {
       setLoading(false);
@@ -231,11 +266,15 @@ export default function SignUp() {
             <input
               style={styles.input}
               type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
               placeholder="Enter 6-digit OTP code"
               value={otp}
-              onChange={(e) => setOtp(e.target.value)}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
               disabled={loading}
               maxLength="6"
+              aria-label="Six-digit email verification code"
             />
 
             <button
@@ -247,6 +286,25 @@ export default function SignUp() {
               disabled={loading}
             >
               {loading ? "Verifying..." : "Verify & Complete Signup"}
+            </button>
+            <div style={{ textAlign: "center", marginTop: "18px", fontSize: "13px", color: "#64748b" }}>
+              Didn’t receive the email?{" "}
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={loading || resendSeconds > 0}
+                style={{ ...styles.switchButton, opacity: loading || resendSeconds > 0 ? 0.55 : 1 }}
+              >
+                {resendSeconds > 0 ? `Resend in ${resendSeconds}s` : "Resend code"}
+              </button>
+            </div>
+            <button
+              type="button"
+              style={styles.backButton}
+              onClick={() => { setIsOtpStep(false); setOtp(""); setError(""); setSuccess(""); }}
+              disabled={loading}
+            >
+              ← Edit signup details
             </button>
           </form>
         )}
