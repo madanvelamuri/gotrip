@@ -78,8 +78,11 @@ async function sendOTPEmail(email, otp, purpose = "signup") {
     const host = process.env.SMTP_HOST?.trim();
     const port = Number(process.env.SMTP_PORT || 587);
     const sender = (process.env.EMAIL_FROM || process.env.SMTP_FROM)?.trim();
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS || process.env.SMTP_PASSWORD;
+    const user = process.env.SMTP_USER?.trim();
+    const configuredPassword = process.env.SMTP_PASS || process.env.SMTP_PASSWORD;
+    const pass = host?.toLowerCase() === "smtp.gmail.com"
+      ? configuredPassword?.replace(/\s/g, "")
+      : configuredPassword;
 
     if (!host || !sender || !Number.isInteger(port) || port < 1 || port > 65535) {
       throw new Error("SMTP_HOST, a valid SMTP_PORT, and EMAIL_FROM are required for SMTP delivery.");
