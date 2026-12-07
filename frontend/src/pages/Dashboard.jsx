@@ -407,8 +407,8 @@ export default function Dashboard() {
 
       {/* MODALS */}
       {showInstructionsModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowInstructionsModal(false)}>
-          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+        <div className="customer-modal-overlay customer-guidelines-overlay" style={styles.modalOverlay} onClick={() => setShowInstructionsModal(false)}>
+          <div className="customer-modal-card customer-guidelines-modal" style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}><h3 style={styles.modalTitle}>📋 GoTrip Booking Guidelines</h3><button style={styles.closeModalButton} onClick={() => setShowInstructionsModal(false)}>✕</button></div>
             <div style={styles.modalBody}>
               <div style={styles.ruleSection}>
@@ -520,8 +520,8 @@ export default function Dashboard() {
       )}
 
       {showNotificationsModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowNotificationsModal(false)}>
-          <div style={{ ...styles.modalCard, maxWidth: "460px" }} onClick={(e) => e.stopPropagation()}>
+        <div className="customer-modal-overlay customer-alerts-overlay" style={styles.modalOverlay} onClick={() => setShowNotificationsModal(false)}>
+          <div className="customer-modal-card customer-alerts-modal" style={{ ...styles.modalCard, maxWidth: "460px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                 <span style={{ fontSize: "22px" }}>🔔</span>
@@ -586,8 +586,8 @@ export default function Dashboard() {
       )}
 
       {showContactModal && !chatOpen && (
-        <div style={styles.modalOverlay} onClick={() => setShowContactModal(false)}>
-          <div style={{ ...styles.modalCard, maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
+        <div className="customer-modal-overlay customer-contact-overlay" style={styles.modalOverlay} onClick={() => setShowContactModal(false)}>
+          <div className="customer-modal-card customer-contact-modal" style={{ ...styles.modalCard, maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalEyebrow}>24/7 ASSISTANCE</span>
@@ -654,8 +654,8 @@ export default function Dashboard() {
       )}
 
       {showSupportModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowSupportModal(false)}>
-          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+        <div className="customer-modal-overlay customer-support-overlay" style={styles.modalOverlay} onClick={() => setShowSupportModal(false)}>
+          <div className="customer-modal-card customer-support-modal" style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalEyebrow}>HELP & ASSISTANCE</span>
@@ -688,8 +688,8 @@ export default function Dashboard() {
       )}
 
       {showFeedbackModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowFeedbackModal(false)}>
-          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+        <div className="customer-modal-overlay customer-feedback-overlay" style={styles.modalOverlay} onClick={() => setShowFeedbackModal(false)}>
+          <div className="customer-modal-card customer-feedback-modal" style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalEyebrow}>USER EXPERIENCE</span>

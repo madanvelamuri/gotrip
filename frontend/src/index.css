@@ -2080,3 +2080,104 @@ a {
   .admin-feedback-table th:nth-child(2), .admin-feedback-table td:nth-child(2) { width: 38%; }
   .admin-feedback-table th:nth-child(3), .admin-feedback-table td:nth-child(3) { width: 34%; }
 }
+
+/* Customer dashboard dialogs: consistent responsive treatment */
+.customer-modal-overlay {
+  background: rgba(15, 39, 29, .58) !important;
+  backdrop-filter: blur(7px) saturate(.82) !important;
+  padding: 18px !important;
+  animation: customerDialogFade .18s ease both;
+}
+.customer-modal-card {
+  width: min(540px, calc(100vw - 36px)) !important;
+  max-width: 540px !important;
+  max-height: min(88vh, 820px);
+  overflow: hidden auto !important;
+  border: 1px solid #e1e9dc;
+  border-radius: 20px !important;
+  background: #fff !important;
+  box-shadow: 0 28px 76px rgba(18, 49, 32, .28);
+  animation: customerDialogRise .22s cubic-bezier(.2,.75,.25,1) both;
+}
+.customer-modal-card > div:first-child {
+  padding: 20px 24px !important;
+  background: #f7faf4 !important;
+  border-bottom: 1px solid #e5ece0 !important;
+}
+.customer-modal-card h2,
+.customer-modal-card h3 { color: #263f2e !important; letter-spacing: -.25px; }
+.customer-modal-card [style*="modalEyebrow"] { color: #397a55 !important; }
+.customer-modal-card > div:last-child {
+  padding: 15px 20px !important;
+  background: #f7faf4 !important;
+  border-top: 1px solid #e5ece0 !important;
+}
+.customer-modal-card button,
+.customer-modal-card a { transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease; }
+.customer-modal-card button:hover { transform: translateY(-1px); }
+.customer-modal-card button:focus-visible,
+.customer-modal-card a:focus-visible,
+.customer-modal-card input:focus-visible,
+.customer-modal-card select:focus-visible,
+.customer-modal-card textarea:focus-visible {
+  outline: 3px solid rgba(55, 125, 82, .22) !important;
+  outline-offset: 2px;
+}
+.customer-modal-card input,
+.customer-modal-card select,
+.customer-modal-card textarea {
+  color: #263b2d !important;
+  background: #fbfcf9 !important;
+  border-color: #dce6d8 !important;
+  border-radius: 11px !important;
+}
+.customer-modal-card input:focus,
+.customer-modal-card select:focus,
+.customer-modal-card textarea:focus {
+  border-color: #76a889 !important;
+  box-shadow: 0 0 0 4px rgba(50, 123, 83, .1) !important;
+}
+.customer-modal-card .customer-contact-option,
+.customer-contact-modal button,
+.customer-contact-modal a {
+  border-radius: 13px !important;
+  border-color: #e1e9dc !important;
+  background: #f8faf6 !important;
+}
+.customer-contact-modal strong { color: #294332 !important; }
+.customer-contact-modal button:hover,
+.customer-contact-modal a:hover { background: #f0f6eb !important; }
+.customer-alerts-modal .alertFilterButtons { gap: 8px !important; }
+.customer-alerts-modal .alertFilterButtons button {
+  min-height: 38px;
+  border-radius: 9px !important;
+}
+.customer-alerts-modal [style*="notificationItem"] {
+  border-color: #e1e9dc !important;
+  border-radius: 12px !important;
+}
+.customer-alerts-modal [style*="maxHeight"] { scrollbar-width: thin; }
+.customer-guidelines-modal [style*="ruleSection"] {
+  border: 1px solid #e1e9dc !important;
+  border-radius: 14px !important;
+  background: #f8faf6 !important;
+}
+.customer-guidelines-modal ul { line-height: 1.7 !important; }
+.customer-support-modal .modalFooterButtons,
+.customer-feedback-modal .modalFooterButtons { gap: 10px !important; flex-wrap: wrap; }
+.customer-support-modal label,
+.customer-feedback-modal label { color: #334b39 !important; }
+@keyframes customerDialogFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes customerDialogRise { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 560px) {
+  .customer-modal-overlay { align-items: center !important; padding: 12px !important; }
+  .customer-modal-card { width: calc(100vw - 24px) !important; max-height: 90dvh; border-radius: 17px !important; }
+  .customer-modal-card > div:first-child { padding: 17px 18px !important; }
+  .customer-modal-card > div:last-child { padding: 13px 16px !important; }
+  .customer-modal-card form[style] { padding: 20px !important; }
+  .customer-modal-card .modalFooterButtons { justify-content: stretch !important; }
+  .customer-modal-card .modalFooterButtons button { flex: 1 1 120px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer-modal-overlay, .customer-modal-card, .customer-modal-card * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
