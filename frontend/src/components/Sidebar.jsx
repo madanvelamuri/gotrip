@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   BookOpen, CarFront, ChevronLeft, CircleHelp, Compass, Gauge, LogOut,
-  Menu, ShieldCheck, UserRound, X
+  Menu, ShieldCheck, UserRound, X, Landmark
 } from "lucide-react";
 
 const defaultLinks = [
   { label: "Overview", path: "/dashboard", icon: Gauge },
+  { label: "Explore places", path: "/explore", icon: Landmark },
   { label: "My bookings", path: "/bookings", icon: BookOpen },
   { label: "My profile", path: "/profile", icon: UserRound },
 ];

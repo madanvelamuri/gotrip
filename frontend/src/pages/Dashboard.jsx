@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import API from "../services/api";
 import LocationInput from "../components/LocationInput";
 import Sidebar from "../components/Sidebar";
-import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles, X } from "lucide-react";
+import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles, X, Landmark, Trees, MapPin, ExternalLink } from "lucide-react";
+import { getRoutePlaceSuggestions } from "../data/destinations";
 
 function getStoredUser() {
   try {
@@ -13,6 +14,11 @@ function getStoredUser() {
     console.error("Invalid stored user data:", error);
     return null;
   }
+}
+
+function readBookingDraft() {
+  try { return JSON.parse(sessionStorage.getItem("gotrip-booking-draft") || "{}"); }
+  catch { return {}; }
 }
 
 function getLocalDateString() {
@@ -84,14 +90,15 @@ function estimateArrivalTime(travelDate, tripTime, durationMinutes) {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const user = getStoredUser();
 
   const [tripType, setTripType] = useState("outstation");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState(() => readBookingDraft().from || "");
+  const [to, setTo] = useState(() => readBookingDraft().to || "");
   const [localPackage, setLocalPackage] = useState("4_40");
-  const [travelDate, setTravelDate] = useState("");
-  const [tripTime, setTripTime] = useState("10:00");
+  const [travelDate, setTravelDate] = useState(() => readBookingDraft().travelDate || "");
+  const [tripTime, setTripTime] = useState(() => readBookingDraft().tripTime || "10:00");
 
   const [distance, setDistance] = useState(0);
   const [routeDurationMinutes, setRouteDurationMinutes] = useState(null);
@@ -135,6 +142,28 @@ export default function Dashboard() {
 
   const [successModalMessage, setSuccessModalMessage] = useState("");
   const [successActionCallback, setSuccessActionCallback] = useState(null);
+
+  useEffect(() => {
+    try {
+      const previousDraft = readBookingDraft();
+      const nextDraft = { ...previousDraft, from, to, travelDate, tripTime };
+      if (previousDraft.from !== from) delete nextDraft.pickupCoords;
+      sessionStorage.setItem("gotrip-booking-draft", JSON.stringify(nextDraft));
+    }
+    catch (error) { console.warn("Unable to save the booking draft for this tab", error); }
+  }, [from, to, travelDate, tripTime]);
+
+  useEffect(() => {
+    const selectedDestination = location.state?.exploreDestination;
+    if (!selectedDestination) return;
+    setTripType("outstation");
+    setTo(selectedDestination);
+    if (location.state.pickup) setFrom(location.state.pickup);
+    setSearched(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.requestAnimationFrame(() => document.querySelector(".dashboard-route-form input")?.focus({ preventScroll: true }));
+    navigate("/dashboard", { replace: true, state: null });
+  }, [location.state, navigate]);
 
   useEffect(() => {
     async function loadPricing() {
@@ -383,6 +412,7 @@ export default function Dashboard() {
   const estimatedArrival = estimateArrivalTime(travelDate, tripTime, journeyDurationMinutes);
   const tollEstimate = estimateTollRange(distance);
   const formatRupees = (amount) => `₹${Number(amount).toLocaleString("en-IN")}`;
+  const routePlaceSuggestions = tripType === "outstation" ? getRoutePlaceSuggestions(from, to, routeViaPlace) : [];
 
   return (
     <div className="dashboard-page has-sidebar" style={styles.dashboardPage}>
@@ -519,6 +549,43 @@ export default function Dashboard() {
                   {routeCoordinates && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${routeCoordinates.origin.lat},${routeCoordinates.origin.lng}%3B${routeCoordinates.destination.lat},${routeCoordinates.destination.lng}`} target="_blank" rel="noreferrer">Open map <ArrowRight size={14} /></a>}
                 </div>
                 <p className="dashboard-toll-disclaimer">Toll amount is a rough car estimate based on distance; actual plazas and rates depend on the selected road. Tolls are separate from the cab fare.</p>
+              </section>
+            )}
+
+            {routePlaceSuggestions.length > 0 && (
+              <section className="dashboard-route-places" aria-labelledby="dashboard-route-places-title">
+                <div className="dashboard-route-places-heading">
+                  <div>
+                    <span className="about-eyebrow">MAKE A STOP ALONG THE WAY</span>
+                    <h3 id="dashboard-route-places-title">Temples & places to explore</h3>
+                    <p>Temple highlights and sightseeing ideas around the cities on your trip.</p>
+                  </div>
+                  <span className="dashboard-route-places-badge"><MapPin size={14} /> Route picks</span>
+                </div>
+                <div className="dashboard-route-places-grid">
+                  {routePlaceSuggestions.map((place) => {
+                    const isTemple = place.type === "Temple";
+                    const mapUrl = `https://www.openstreetmap.org/search?query=${encodeURIComponent(`${place.name}, ${place.location}, India`)}`;
+                    return (
+                      <article className="dashboard-route-place-card" key={place.name}>
+                        <div className={`dashboard-route-place-icon ${isTemple ? "is-temple" : "is-sight"}`} aria-hidden="true">
+                          {isTemple ? <Landmark size={19} /> : <Trees size={19} />}
+                        </div>
+                        <div className="dashboard-route-place-content">
+                          <span className="dashboard-route-place-type">{place.type}</span>
+                          <h4>{place.name}</h4>
+                          <span className="dashboard-route-place-location"><MapPin size={13} />{place.location}</span>
+                          <p>{place.description}</p>
+                          <div className="dashboard-route-place-links">
+                            <a href={place.detailsUrl} target="_blank" rel="noreferrer">Visit info <ExternalLink size={13} /></a>
+                            <a href={mapUrl} target="_blank" rel="noreferrer">Open map <ArrowRight size={13} /></a>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+                <p className="dashboard-route-places-note">These are regional suggestions, not confirmed route stops. Detour distance is not included in your fare or arrival estimate. Check official darshan, entry and visiting information before you go.</p>
               </section>
             )}
 
