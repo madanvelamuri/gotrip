@@ -1,23 +1,8 @@
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
-
-const loaderKeyframes = `
-@keyframes bounceCar {
-  0% { transform: translateX(-40px); }
-  100% { transform: translateX(40px); }
-}
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-`;
-
-if (typeof document !== "undefined") {
-  const styleEl = document.createElement("style");
-  styleEl.innerHTML = loaderKeyframes;
-  document.head.appendChild(styleEl);
-}
+import Sidebar from "../components/Sidebar";
+import { Headphones, Phone, Star, Tag } from "lucide-react";
 
 export default function Admin() {
   const navigate = useNavigate();
@@ -281,42 +266,16 @@ export default function Admin() {
   const effectivePaymentStatus = paymentProof?.status || selectedBooking?.payment_status || "pending";
 
   return (
-    <div style={styles.adminPage}>
-      <header style={styles.adminNav}>
-        <div style={styles.navContainer}>
-          <strong style={styles.navLogo} onClick={() => navigate("/dashboard")}>
-            Go<span style={styles.logoSpan}>Trip</span>
-            <span style={styles.adminBadgeTag}>Admin</span>
-          </strong>
-          <div style={styles.navRight}>
-            <button type="button" style={styles.navButtonPrimary} onClick={() => setShowPricingModal(true)}>
-              ⚙️ Pricing Management
-            </button>
-            <button type="button" style={styles.navButton} onClick={() => setShowFeedbackModal(true)}>
-              ⭐ Feedback Reviews ({feedbackList.length})
-            </button>
-            <button
-              type="button"
-              style={styles.navButton}
-              onClick={async () => {
-                await loadSupportData();
-                setShowTicketsModal(true);
-              }}
-            >
-              🎧 Support Tickets ({ticketsList.filter((t) => t.status === "open" || t.status === "in_progress").length})
-            </button>
-            <button type="button" style={styles.navButton} onClick={() => setShowContactModal(true)}>
-              📞 Contact Us
-            </button>
-            <button type="button" style={styles.navButton} onClick={() => navigate("/dashboard")}>
-              Back to Dashboard
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="admin-page has-sidebar" style={styles.adminPage}>
+      <Sidebar actions={[
+        { label: "Pricing", icon: Tag, onClick: () => setShowPricingModal(true) },
+        { label: "Feedback", icon: Star, badge: feedbackList.length, onClick: () => setShowFeedbackModal(true) },
+        { label: "Support tickets", icon: Headphones, badge: ticketsList.filter((t) => t.status === "open" || t.status === "in_progress").length, onClick: async () => { await loadSupportData(); setShowTicketsModal(true); } },
+        { label: "Contact", icon: Phone, onClick: () => setShowContactModal(true) },
+      ]} />
 
-      <main style={styles.adminContainer}>
-        <div style={styles.titleRow}>
+      <main className="admin-container" style={styles.adminContainer}>
+        <div className="admin-heading" style={styles.titleRow}>
           <div>
             <span style={styles.eyebrow}>ADMINISTRATION PANEL</span>
             <h1 style={styles.h1}>Booking & Payment Verification</h1>
@@ -340,7 +299,7 @@ export default function Admin() {
         {message && <div style={styles.successMessage}>{message}</div>}
         {error && <div style={styles.errorMessage}>{error}</div>}
 
-        <section style={styles.statsGrid}>
+        <section className="admin-stats" style={styles.statsGrid}>
           <div style={styles.statCard}>
             <div style={styles.statIconBox}>📋</div>
             <div>
@@ -400,12 +359,12 @@ export default function Admin() {
             </div>
           </div>
 
-          <div style={styles.tableWrapper}>
+          <div className="admin-table-wrapper" style={styles.tableWrapper}>
             {loading ? (
               <div style={styles.messageBox}>
                 <div style={styles.funnyLoaderContainer}>
-                  <div style={styles.carMovingIcon}>🚗💨</div>
-                  <div style={styles.loadingSpinner}></div>
+                  <div className="app-car-loader" style={styles.carMovingIcon}>🚗💨</div>
+                  <div className="app-spinner" style={styles.loadingSpinner}></div>
                 </div>
                 <p style={styles.messageText}>Admin dashboard loading travel data...</p>
               </div>
@@ -557,7 +516,7 @@ export default function Admin() {
               <div style={styles.pricingGrid}>
                 {pricingLoading ? (
                   <div style={styles.messageBox}>
-                    <div style={styles.loadingSpinner}></div>
+                    <div className="app-spinner" style={styles.loadingSpinner}></div>
                   </div>
                 ) : pricing.length === 0 ? (
                   <div style={styles.messageBox}>
@@ -1650,7 +1609,6 @@ const styles = {
   carMovingIcon: {
     fontSize: "24px",
     position: "absolute",
-    animation: "bounceCar 1s infinite alternate ease-in-out",
   },
   messageText: {
     fontSize: "14px",
@@ -1663,7 +1621,6 @@ const styles = {
     border: "4px solid #e2e8f0",
     borderTopColor: "#2563eb",
     borderRadius: "50%",
-    animation: "spin 0.8s linear infinite",
   },
   pricingGrid: {
     display: "grid",

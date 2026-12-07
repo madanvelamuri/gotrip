@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
+import { CarFront } from "lucide-react";
 
 export default function SignIn() {
   const navigate = useNavigate();
@@ -134,13 +135,14 @@ export default function SignIn() {
   };
 
   return (
-    <div style={styles.authPage}>
-      <div style={styles.authCard}>
+    <div className="auth-page signin-page" style={styles.authPage}>
+      <button type="button" className="auth-back-home" onClick={() => navigate("/")}>← Back to GoTrip</button>
+      <div className="auth-card" style={styles.authCard}>
 
         {/* HEADER */}
         <div style={styles.authHeader}>
-          <div style={{ ...styles.authLogo, cursor: "pointer" }} onClick={() => navigate("/")}>
-            Go<span style={styles.logoSpan}>Trip</span>
+          <div className="auth-brand" style={{ ...styles.authLogo, cursor: "pointer" }} onClick={() => navigate("/")}>
+            <span className="auth-brand-mark"><CarFront size={20} /></span>Go<span style={styles.logoSpan}>Trip</span>
           </div>
           <h1 style={styles.h1}>
             {view === "signin" && "Welcome Back"}

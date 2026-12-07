@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
+import Sidebar from "../components/Sidebar";
 
 export default function Bookings() {
   const navigate = useNavigate();
@@ -114,10 +115,11 @@ export default function Bookings() {
   };
 
   return (
-    <div style={styles.bookingsPage}>
+    <div className="bookings-page has-sidebar" style={styles.bookingsPage}>
+      <Sidebar />
 
       {/* PAGE HEADER */}
-      <section style={styles.bookingsHeader}>
+      <section className="bookings-heading" style={styles.bookingsHeader}>
         <div>
           <span style={styles.bookingsEyebrow}>✨ GOTRIP VOYAGES</span>
           <h1 style={styles.h1}>My Bookings</h1>
@@ -134,7 +136,7 @@ export default function Bookings() {
       </section>
 
       {/* SUMMARY */}
-      <section style={styles.bookingSummary}>
+      <section className="bookings-summary" style={styles.bookingSummary}>
         <div style={styles.summaryCard}>
           <span style={styles.summaryIcon}>📋</span>
           <div>
@@ -176,7 +178,7 @@ export default function Bookings() {
       </section>
 
       {/* FILTERS */}
-      <section style={styles.bookingFilters}>
+      <section className="bookings-filters" style={styles.bookingFilters}>
         <div style={styles.bookingSearch}>
           <span style={styles.searchIcon}>🔍</span>
           <input
@@ -208,12 +210,12 @@ export default function Bookings() {
       </section>
 
       {/* CONTENT */}
-      <section style={styles.bookingList}>
+      <section className="bookings-list" style={styles.bookingList}>
         {loading && (
           <div style={styles.bookingMessage}>
             <div style={styles.funnyLoaderContainer}>
-              <div style={styles.carMovingIcon}>🚗💨</div>
-              <div style={styles.loadingSpinner}></div>
+              <div className="app-car-loader" style={styles.carMovingIcon}>🚗💨</div>
+              <div className="app-spinner" style={styles.loadingSpinner}></div>
             </div>
             <h3 style={styles.messageH3}>Warming up the engine...</h3>
             <p style={styles.messageP}>Gathering your travel logs from the highway database!</p>
@@ -268,7 +270,7 @@ export default function Bookings() {
             const currentStatus = (booking.status || "pending").toLowerCase();
 
             return (
-              <article style={styles.bookingCard} key={booking.id}>
+              <article className="booking-card" style={styles.bookingCard} key={booking.id}>
 
                 {/* TOP */}
                 <div style={styles.bookingCardTop}>
@@ -789,7 +791,6 @@ const styles = {
   carMovingIcon: {
     fontSize: "24px",
     position: "absolute",
-    animation: "bounceCar 1s infinite alternate ease-in-out",
   },
   messageH3: {
     fontSize: "20px",
@@ -808,7 +809,6 @@ const styles = {
     border: "4px solid #e2e8f0",
     borderTopColor: "#2563eb",
     borderRadius: "50%",
-    animation: "spin 0.8s linear infinite",
   },
   errorMessage: {
     borderColor: "#fecaca",

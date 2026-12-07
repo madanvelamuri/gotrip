@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Sidebar from "../components/Sidebar";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -51,15 +52,6 @@ export default function Profile() {
       navigate("/signin");
     }
   }, [navigate]);
-
-  /* =========================
-     LOGOUT
-  ========================= */
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/signin");
-  };
 
   /* =========================
      EDIT
@@ -143,7 +135,7 @@ export default function Profile() {
   if (!user) {
     return (
       <div style={styles.loadingPage}>
-        <div style={styles.loadingSpinner}></div>
+        <div className="app-spinner" style={styles.loadingSpinner}></div>
         <p style={styles.loadingText}>Loading profile...</p>
       </div>
     );
@@ -158,44 +150,13 @@ export default function Profile() {
   const avatarLetter = user.name?.trim()?.charAt(0)?.toUpperCase() || "U";
 
   return (
-    <div style={styles.profilePage}>
-
-      {/* =================================
-          NAVIGATION HEADER
-      ================================= */}
-      <header style={styles.profileNav}>
-        <div style={styles.navContainer}>
-          <strong 
-            style={styles.logo}
-            onClick={() => navigate("/dashboard")}
-          >
-            Go<span style={styles.logoSpan}>Trip</span>
-          </strong>
-
-          <div style={styles.navRight}>
-            <button
-              type="button"
-              style={styles.navButton}
-              onClick={() => navigate("/dashboard")}
-            >
-              Dashboard
-            </button>
-
-            <button
-              type="button"
-              style={styles.logoutButton}
-              onClick={handleLogout}
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="profile-page has-sidebar" style={styles.profilePage}>
+      <Sidebar user={user} />
 
       {/* =================================
           MAIN CONTENT CONTAINER
       ================================= */}
-      <main style={styles.profileContainer}>
+      <main className="profile-container" style={styles.profileContainer}>
 
         {/* BACK BUTTON */}
         <button
@@ -207,7 +168,7 @@ export default function Profile() {
         </button>
 
         {/* PAGE HEADING */}
-        <div style={styles.pageHeadingRow}>
+        <div className="profile-heading" style={styles.pageHeadingRow}>
           <div>
             <span style={styles.eyebrow}>ACCOUNT SETTINGS</span>
             <h1 style={styles.h1}>My Profile</h1>
@@ -242,7 +203,7 @@ export default function Profile() {
         {/* =================================
             PROFILE HERO CARD
         ================================= */}
-        <section style={styles.heroCard}>
+        <section className="profile-hero-card" style={styles.heroCard}>
           <div style={styles.heroLeft}>
             <div style={{
               ...styles.avatarBox,
@@ -869,7 +830,6 @@ const styles = {
     border: "3px solid #e2e8f0",
     borderTopColor: "#2563eb",
     borderRadius: "50%",
-    animation: "spin 0.8s linear infinite",
     marginBottom: "12px",
   },
   loadingText: {

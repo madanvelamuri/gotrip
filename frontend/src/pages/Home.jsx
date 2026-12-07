@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
+import Navbar from "../components/Navbar";
+import { House, CircleDollarSign, Info, LogIn, Phone, UserPlus } from "lucide-react";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -106,80 +108,16 @@ export default function Home() {
   };
 
   return (
-    <div className="homePage" style={styles.homePage}>
-
-      {/* =========================
-          NAVBAR
-      ========================= */}
-      <nav className="navbar" style={styles.navbar}>
-        <div
-          className="logo"
-          style={styles.logo}
-          onClick={() => navigate("/")}
-        >
-          Go<span style={styles.logoSpan}>Trip</span>
-        </div>
-
-        <div className="navLinks" style={styles.navLinks}>
-          <button
-            type="button"
-            style={styles.navButton}
-            onClick={() => navigate("/")}
-          >
-            Home
-          </button>
-
-          <button
-            type="button"
-            style={styles.navButton}
-            onClick={() =>
-              document
-                .getElementById("pricing")
-                ?.scrollIntoView({ behavior: "smooth" })
-            }
-          >
-            Pricing
-          </button>
-
-          <button
-            type="button"
-            style={styles.navButton}
-            onClick={() =>
-              document
-                .getElementById("about")
-                ?.scrollIntoView({ behavior: "smooth" })
-            }
-          >
-            About & Contact
-          </button>
-
-          <button
-            type="button"
-            style={styles.navButton}
-            onClick={() => setShowContactModal(true)}
-          >
-            📞 Contact Us
-          </button>
-
-          <button
-            type="button"
-            className="signinButton"
-            style={styles.signinButton}
-            onClick={() => navigate("/signin")}
-          >
-            Sign In
-          </button>
-
-          <button
-            type="button"
-            className="signupButton"
-            style={styles.signupButton}
-            onClick={() => navigate("/signup")}
-          >
-            Sign Up
-          </button>
-        </div>
-      </nav>
+    <div className="homePage has-sidebar" style={styles.homePage}>
+      <Navbar links={[
+        { label: "Home", path: "/", icon: House, onClick: () => window.scrollTo({ top: 0, behavior: "smooth" }) },
+        { label: "Pricing", icon: CircleDollarSign, onClick: () => document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth" }) },
+        { label: "About & contact", icon: Info, onClick: () => document.getElementById("about")?.scrollIntoView({ behavior: "smooth" }) },
+      ]} actions={[
+        { label: "Contact us", icon: Phone, onClick: () => setShowContactModal(true) },
+        { label: "Sign in", icon: LogIn, onClick: () => navigate("/signin") },
+        { label: "Create account", icon: UserPlus, onClick: () => navigate("/signup") },
+      ]} />
 
 
       {/* =========================
@@ -222,7 +160,7 @@ export default function Home() {
 
         <div className="pricingGrid" style={styles.pricingGrid}>
           {loadingPricing ? (
-            <p style={styles.loadingText}>Loading latest vehicle pricing...</p>
+            <p className="home-pricing-loading" style={styles.loadingText} role="status"><span className="app-spinner" aria-hidden="true" />Loading latest vehicle pricing...</p>
           ) : pricing.length === 0 ? (
             <p style={styles.loadingText}>No pricing tiers available at the moment.</p>
           ) : (

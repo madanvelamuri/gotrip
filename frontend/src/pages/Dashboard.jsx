@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import LocationInput from "../components/LocationInput";
-import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, UserRound, ShieldCheck, LogOut, CarFront, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles } from "lucide-react";
+import Sidebar from "../components/Sidebar";
+import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles } from "lucide-react";
 
 function getStoredUser() {
   try {
@@ -251,26 +252,14 @@ export default function Dashboard() {
   const upiQrString = `upi://pay?pa=8465826241-3@ybl&pn=GoTrip&am=${advanceAmount}&cu=INR`;
 
   return (
-    <div className="dashboard-page" style={styles.dashboardPage}>
-      <header className="dashboard-header" style={styles.dashboardNav}>
-        <div className="dashboard-nav-container" style={styles.navContainer}>
-          <strong className="dashboard-brand" style={styles.navLogo} onClick={() => navigate("/")}><span className="dashboard-brand-mark"><CarFront size={20} strokeWidth={2.7} /></span>Go<span style={styles.logoSpan}>Trip</span></strong>
-          <div style={styles.navRight}>
-            <div className="dashboard-user-badge" style={styles.userBadge}><UserRound size={15} /><span style={styles.welcomeText}>{user?.name || "User"}</span></div>
-            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowNotificationsModal(true)}>
-              <Bell size={14} /> Alerts {notifications.some(n => !n.is_read) && <span style={styles.notificationBadge}>{notifications.filter(n => !n.is_read).length}</span>}
-            </button>
-            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowContactModal(true)}><Phone size={14} /> Contact</button>
-            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowInstructionsModal(true)}><ClipboardList size={14} /> Guidelines</button>
-            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowSupportModal(true)}><Headphones size={14} /> Support</button>
-            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => setShowFeedbackModal(true)}><Star size={14} /> Feedback</button>
-            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => navigate("/bookings")}><CalendarDays size={14} /> My Bookings</button>
-            <button className="dashboard-nav-action" type="button" style={styles.navButton} onClick={() => navigate("/profile")}><UserRound size={14} /> Profile</button>
-            {user?.role === "admin" && <button className="dashboard-nav-action" type="button" style={styles.adminButton} onClick={() => navigate("/admin")}>Admin Panel</button>}
-            <button className="dashboard-nav-action dashboard-logout" type="button" style={styles.logoutButton} onClick={logout}><LogOut size={14} /> Logout</button>
-          </div>
-        </div>
-      </header>
+    <div className="dashboard-page has-sidebar" style={styles.dashboardPage}>
+      <Sidebar user={user} actions={[
+        { label: "Alerts", icon: Bell, badge: notifications.some(n => !n.is_read) ? notifications.filter(n => !n.is_read).length : undefined, onClick: () => setShowNotificationsModal(true) },
+        { label: "Contact", icon: Phone, onClick: () => setShowContactModal(true) },
+        { label: "Guidelines", icon: ClipboardList, onClick: () => setShowInstructionsModal(true) },
+        { label: "Support", icon: Headphones, onClick: () => setShowSupportModal(true) },
+        { label: "Feedback", icon: Star, onClick: () => setShowFeedbackModal(true) },
+      ]} />
 
       <div className="dashboard-hero" style={styles.heroSection}>
         <div className="dashboard-hero-container" style={styles.heroContentContainer}>

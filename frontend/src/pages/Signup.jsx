@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
+import { CarFront } from "lucide-react";
 
 export default function SignUp() {
   const navigate = useNavigate();
@@ -166,13 +167,14 @@ export default function SignUp() {
   };
 
   return (
-    <div style={styles.authPage}>
-      <div style={styles.authCard}>
+    <div className="auth-page signup-page" style={styles.authPage}>
+      <button type="button" className="auth-back-home" onClick={() => navigate("/")}>← Back to GoTrip</button>
+      <div className={`auth-card${isOtpStep ? " otp-step" : ""}`} style={styles.authCard}>
 
         {/* HEADER */}
         <div style={styles.authHeader}>
-          <div style={styles.authLogo}>
-            Go<span style={styles.logoSpan}>Trip</span>
+          <div className="auth-brand" style={styles.authLogo}>
+            <span className="auth-brand-mark"><CarFront size={20} /></span>Go<span style={styles.logoSpan}>Trip</span>
           </div>
           <h1 style={styles.h1}>
             {isOtpStep ? "Verify Email OTP" : "Create your account"}
@@ -264,6 +266,7 @@ export default function SignUp() {
           <form onSubmit={handleVerifyOtpSubmit}>
             <label style={styles.label}>Enter Email OTP</label>
             <input
+              className="auth-otp-input"
               style={styles.input}
               type="text"
               inputMode="numeric"
