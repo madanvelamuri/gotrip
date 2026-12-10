@@ -1,4 +1,5 @@
 import express from "express";
+import { processExpiredBookings } from "./services/bookingLifecycleService.js";
 import cors from "cors";
 import dotenv from "dotenv";
 
@@ -248,6 +249,13 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("Support routes registered");
 
   console.log("=================================");
+
+  const runLifecycle = () => processExpiredBookings().catch((error) => {
+    console.error("Booking lifecycle processing failed:", error.message);
+  });
+  void runLifecycle();
+  const lifecycleTimer = setInterval(runLifecycle, 60_000);
+  lifecycleTimer.unref?.();
 });
 
 // ========================================

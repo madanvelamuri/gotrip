@@ -128,15 +128,24 @@ export default function Bookings() {
     });
   }, [bookings, search, statusFilter]);
 
-  const formatDate = (date) => {
+  const formatDate = (date, time) => {
     if (!date) {
       return "Date not selected";
     }
 
-    const parsedDate = new Date(date);
+    const datePart = String(date).slice(0, 10);
+    const timePart = String(time || "").slice(0, 8);
+    if (!timePart) {
+      const [year, month, day] = datePart.split("-").map(Number);
+      if (!year || !month || !day) return datePart;
+      return new Date(year, month - 1, day, 12).toLocaleDateString("en-IN", {
+        day: "2-digit", month: "short", year: "numeric",
+      });
+    }
+    const parsedDate = new Date(`${datePart}T${timePart}+05:30`);
 
     if (Number.isNaN(parsedDate.getTime())) {
-      return date;
+      return `${datePart} ${timePart.slice(0, 5)}`;
     }
 
     return parsedDate.toLocaleString("en-IN", {
@@ -146,6 +155,7 @@ export default function Bookings() {
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
+      timeZone: "Asia/Kolkata",
     });
   };
 
@@ -380,7 +390,7 @@ export default function Bookings() {
                     <span style={styles.detailIcon}>📅</span>
                     <div>
                       <span style={styles.detailLabel}>Travel Date & Time</span>
-                      <strong style={styles.detailValue}>{formatDate(booking.travel_date)}</strong>
+                      <strong style={styles.detailValue}>{formatDate(booking.travel_date, booking.travel_time)}</strong>
                     </div>
                   </div>
 
@@ -565,7 +575,7 @@ export default function Bookings() {
                 </div>
                 <div style={styles.modalInfoItem}>
                   <span>Pickup Date & Time</span>
-                  <strong>{formatDate(selectedBooking.travel_date)}</strong>
+                  <strong>{formatDate(selectedBooking.travel_date, selectedBooking.travel_time)}</strong>
                 </div>
                 <div style={styles.modalInfoItem}>
                   <span>Vehicle Category</span>

@@ -6,6 +6,7 @@ import {
   authorizeAdmin,
 } from "../middleware/auth.js";
 import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
+import { processExpiredBookings } from "../services/bookingLifecycleService.js";
 
 const router = express.Router();
 
@@ -24,7 +25,7 @@ async function notifyBookingCustomer(booking, { subject, title, intro, statusLab
       { label: "Booking reference", value: booking.booking_reference },
       ...(statusLabel ? [{ label: statusLabel, value: statusValue }] : []),
       { label: "Route", value: `${booking.from_location} → ${booking.to_location}` },
-      { label: "Travel date", value: booking.travel_date || "To be confirmed" },
+      { label: "Pickup", value: booking.travel_date ? `${booking.travel_date}${booking.travel_time ? ` · ${String(booking.travel_time).slice(0, 5)}` : ""} (India time)` : "To be confirmed" },
     ];
     const greeting = `Hi ${customer.name || "traveller"}, ${intro}`;
     const text = [greeting, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
@@ -72,6 +73,7 @@ async function notifyTicketCustomer(ticket, { subject, title, intro, includeReso
 
 router.get("/bookings", ...adminAccess, async (req, res) => {
   try {
+    await processExpiredBookings();
     const result = await pool.query(
       `
       SELECT
@@ -84,7 +86,11 @@ router.get("/bookings", ...adminAccess, async (req, res) => {
         pv.upi_id,
         pv.amount AS advance_amount,
         pv.status AS payment_status,
-        pv.created_at AS payment_created_at
+        pv.created_at AS payment_created_at,
+        pv.refund_status,
+        pv.refund_amount,
+        pv.refund_requested_at,
+        pv.refund_processed_at
       FROM bookings b
       LEFT JOIN users u
         ON b.user_id = u.id
@@ -162,6 +168,70 @@ router.get(
     }
   }
 );
+
+// Mark an already-transferred manual UPI refund as processed.
+router.patch("/bookings/:id/refund-status", ...adminAccess, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const paymentResult = await client.query(`
+      SELECT pv.*, b.user_id, b.booking_reference, b.from_location, b.to_location
+      FROM payment_verifications pv
+      JOIN bookings b ON b.id = pv.booking_id
+      WHERE pv.booking_id = $1
+      ORDER BY pv.created_at DESC, pv.id DESC
+      LIMIT 1
+      FOR UPDATE OF pv
+    `, [req.params.id]);
+    if (!paymentResult.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Payment record not found for this booking." });
+    }
+    const payment = paymentResult.rows[0];
+    if (payment.refund_status !== "pending") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "There is no pending refund to mark as processed." });
+    }
+    const updated = await client.query(`
+      UPDATE payment_verifications
+      SET refund_status = 'processed', refund_processed_at = CURRENT_TIMESTAMP
+      WHERE id = $1
+      RETURNING *
+    `, [payment.id]);
+    await client.query(`
+      INSERT INTO notifications (user_id, title, message, is_read, created_at)
+      VALUES ($1, 'Refund processed', $2, FALSE, CURRENT_TIMESTAMP)
+    `, [payment.user_id, `GoTrip has processed your full refund of ₹${Number(payment.refund_amount || payment.amount).toLocaleString("en-IN")} for booking ${payment.booking_reference}. Your UPI or bank provider may take additional time to display the credit.`]);
+    const customerResult = await client.query("SELECT name, email FROM users WHERE id = $1", [payment.user_id]);
+    await client.query("COMMIT");
+
+    const customer = customerResult.rows[0];
+    const amount = Number(payment.refund_amount || payment.amount).toLocaleString("en-IN");
+    const intro = `Hi ${customer?.name || "traveller"}, GoTrip has processed your full refund of ₹${amount} to your original UPI payment method.`;
+    const rows = [
+      { label: "Booking reference", value: payment.booking_reference },
+      { label: "Route", value: `${payment.from_location} → ${payment.to_location}` },
+      { label: "Refund amount", value: `₹${amount}` },
+      { label: "Refund status", value: "Processed" },
+    ];
+    const note = "Your UPI or bank provider may take additional time to show the credit. Thank you for your patience, and we’re sorry again for the inconvenience.";
+    if (customer?.email) {
+      void sendEmailSafely({
+        to: customer.email,
+        subject: `GoTrip refund processed · ${payment.booking_reference}`,
+        text: [intro, ...rows.map((row) => `${row.label}: ${row.value}`), note].join("\n"),
+        html: renderNoticeEmail({ label: "Refund update", title: "Your full refund has been processed", intro, rows, note }),
+      }, "Refund processed email");
+    }
+    return res.status(200).json({ success: true, message: "Refund marked as processed.", payment: updated.rows[0] });
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    console.error("ADMIN REFUND STATUS ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to update refund status." });
+  } finally {
+    client.release();
+  }
+});
 
 // ========================================
 // UPDATE PAYMENT VERIFICATION STATUS

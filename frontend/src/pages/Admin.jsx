@@ -151,11 +151,24 @@ export default function Admin() {
 
   const updateBookingStatus = async (bookingId, status) => {
     try {
-      await API.patch(`/admin/bookings/${bookingId}/status`, { status });
+      const response = await API.patch(`/admin/bookings/${bookingId}/status`, { status });
+      setSelectedBooking((prev) => prev?.id === bookingId ? { ...prev, ...response.data?.booking, status } : prev);
       setSuccessModalMessage("Booking status updated successfully.");
       await loadBookings();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to update booking status");
+    }
+  };
+
+  const updateRefundStatus = async (bookingId) => {
+    try {
+      const response = await API.patch(`/admin/bookings/${bookingId}/refund-status`);
+      setPaymentProof((prev) => prev ? { ...prev, ...response.data?.payment } : prev);
+      setSelectedBooking((prev) => prev?.id === bookingId ? { ...prev, refund_status: "processed", refund_processed_at: new Date().toISOString() } : prev);
+      setSuccessModalMessage("Refund marked processed. The customer has been emailed.");
+      await loadBookings();
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to update refund status");
     }
   };
 
@@ -251,6 +264,22 @@ export default function Admin() {
     });
   };
 
+  const formatTravelDateTime = (dateValue, timeValue) => {
+    if (!dateValue) return "-";
+    const datePart = String(dateValue).slice(0, 10);
+    const timePart = String(timeValue || "").slice(0, 8);
+    if (!timePart) {
+      const [year, month, day] = datePart.split("-").map(Number);
+      return year && month && day
+        ? new Date(year, month - 1, day, 12).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+        : datePart;
+    }
+    const parsed = new Date(`${datePart}T${timePart}+05:30`);
+    return Number.isNaN(parsed.getTime()) ? `${datePart} ${timePart.slice(0, 5)}` : parsed.toLocaleString("en-IN", {
+      day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata",
+    });
+  };
+
   const formatMoney = (amount) =>
     Number(amount || 0).toLocaleString("en-IN", {
       style: "currency",
@@ -264,6 +293,8 @@ export default function Admin() {
   const effectiveAmount = paymentProof?.amount || selectedBooking?.advance_amount;
   const effectiveUpi = paymentProof?.upi_id || selectedBooking?.upi_id || "8465826241-3@ybl";
   const effectivePaymentStatus = paymentProof?.status || selectedBooking?.payment_status || "pending";
+  const effectiveRefundStatus = paymentProof?.refund_status || selectedBooking?.refund_status || "not_required";
+  const effectiveRefundAmount = paymentProof?.refund_amount || selectedBooking?.refund_amount;
 
   return (
     <div className="admin-page has-sidebar" style={styles.adminPage}>
@@ -343,7 +374,7 @@ export default function Admin() {
               />
             </div>
             <div style={styles.filterButtonsGroup}>
-              {["all", "pending", "confirmed", "cancelled"].map((st) => (
+              {["all", "pending", "confirmed", "completed", "cancelled"].map((st) => (
                 <button
                   key={st}
                   type="button"
@@ -422,7 +453,7 @@ export default function Admin() {
                             Booked: {formatDateTime(booking.created_at)}
                           </div>
                           <strong style={{ fontSize: "13px", color: "#1e293b" }}>
-                            Pickup: {formatDateTime(booking.travel_date)}
+                            Pickup: {formatTravelDateTime(booking.travel_date, booking.travel_time)}
                           </strong>
                         </td>
                         <td style={styles.td}>
@@ -440,6 +471,7 @@ export default function Admin() {
                           >
                             <option value="pending">⏳ Pending</option>
                             <option value="confirmed">✓ Confirmed</option>
+                            <option value="completed">✓ Completed</option>
                             <option value="cancelled">✕ Cancelled</option>
                           </select>
                         </td>
@@ -1017,7 +1049,7 @@ export default function Admin() {
                 </div>
                 <div style={{ marginBottom: "6px" }}>
                   <small style={styles.modalSubLabel}>SCHEDULED PICKUP TIME</small>
-                  <strong style={{ color: "#2563eb" }}>{formatDateTime(selectedBooking.travel_date)}</strong>
+                  <strong style={{ color: "#2563eb" }}>{formatTravelDateTime(selectedBooking.travel_date, selectedBooking.travel_time)}</strong>
                 </div>
                 <div>
                   <small style={styles.modalSubLabel}>ROUTE</small>
@@ -1062,6 +1094,21 @@ export default function Admin() {
                         <option value="rejected">✕ Rejected</option>
                       </select>
                     </div>
+                    {effectiveRefundStatus !== "not_required" && (
+                      <div style={{ marginTop: "8px", padding: "10px", borderRadius: "8px", background: "#fff7ed", border: "1px solid #fed7aa" }}>
+                        <div style={{ fontSize: "13px", color: "#7c2d12", fontWeight: 700 }}>
+                          Full refund: ₹{Number(effectiveRefundAmount || effectiveAmount || 0).toLocaleString("en-IN")} · {effectiveRefundStatus === "pending" ? "Needs UPI transfer" : "Processed"}
+                        </div>
+                        {effectiveRefundStatus === "pending" ? (
+                          <>
+                            <p style={{ margin: "6px 0 10px", fontSize: "12px", color: "#7c2d12" }}>Transfer the refund to the customer’s original UPI payment first. Then mark it processed to email the customer.</p>
+                            <button type="button" style={styles.viewButton} onClick={() => updateRefundStatus(selectedBooking.id)}>Mark refund processed</button>
+                          </>
+                        ) : (
+                          <small style={{ display: "block", marginTop: "4px", color: "#166534" }}>The customer was notified that the refund was processed.</small>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <p style={{ fontSize: "13px", color: "#dc2626", margin: 0 }}>
@@ -1078,12 +1125,12 @@ export default function Admin() {
                   onChange={async (e) => {
                     const newStatus = e.target.value;
                     await updateBookingStatus(selectedBooking.id, newStatus);
-                    setSelectedBooking((prev) => ({ ...prev, status: newStatus }));
                   }}
                   style={styles.inlineStatusSelect}
                 >
                   <option value="pending">⏳ Pending Review</option>
                   <option value="confirmed">✓ Confirmed</option>
+                  <option value="completed">✓ Completed</option>
                   <option value="cancelled">✕ Cancelled</option>
                 </select>
               </div>

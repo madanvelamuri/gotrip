@@ -37,6 +37,7 @@ CREATE TABLE bookings (
     total_fare NUMERIC(10,2) NOT NULL,
 
     travel_date DATE,
+    travel_time TIME,
     status VARCHAR(30) DEFAULT 'pending',
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

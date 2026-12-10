@@ -4,6 +4,8 @@ import pool from "../db.js";
 import { authenticate } from "../middleware/auth.js";
 import { calculateFare } from "../utils/fare.js";
 import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
+import { processExpiredBookings } from "../services/bookingLifecycleService.js";
+import { splitTravelSchedule } from "../services/travelSchedule.js";
 
 const router = express.Router();
 
@@ -48,6 +50,11 @@ router.post("/", authenticate, async (req, res) => {
       return res.status(400).json({
         message: "Missing booking information.",
       });
+    }
+
+    const schedule = travelDate ? splitTravelSchedule(travelDate) : null;
+    if (travelDate && !schedule) {
+      return res.status(400).json({ message: "Please provide a valid travel date and time." });
     }
 
     // 3. VALIDATE TRIP TYPE
@@ -144,6 +151,7 @@ router.post("/", authenticate, async (req, res) => {
         rate_per_km,
         total_fare,
         travel_date,
+        travel_time,
         status
       )
       VALUES
@@ -161,7 +169,8 @@ router.post("/", authenticate, async (req, res) => {
         $11,
         $12,
         $13,
-        $14
+        $14,
+        $15
       )
       RETURNING *
       `,
@@ -178,7 +187,8 @@ router.post("/", authenticate, async (req, res) => {
         vehicleType,
         rate,
         fare,
-        travelDate || null,
+        schedule?.date || null,
+        schedule?.time || null,
         "pending",
       ]
     );
@@ -194,7 +204,7 @@ router.post("/", authenticate, async (req, res) => {
     const rows = [
       { label: "Booking reference", value: booking.booking_reference },
       { label: "Route", value: `${from} → ${to}` },
-      { label: "Travel date", value: travelDate || "To be confirmed" },
+      { label: "Pickup", value: schedule ? `${schedule.date}${schedule.time ? ` · ${schedule.time.slice(0, 5)}` : ""} (India time)` : "To be confirmed" },
       { label: "Vehicle", value: vehicleType },
       { label: "Estimated fare", value: `₹${fare.toLocaleString("en-IN")}` },
     ];
@@ -256,6 +266,7 @@ router.post("/", authenticate, async (req, res) => {
 
 router.get("/my", authenticate, async (req, res) => {
   try {
+    await processExpiredBookings();
     // 1. VALIDATE USER
 
     if (!req.user || !req.user.id) {

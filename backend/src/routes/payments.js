@@ -3,6 +3,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import pool from "../db.js";
 import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
+import { splitTravelSchedule } from "../services/travelSchedule.js";
 
 const router = express.Router();
 
@@ -90,6 +91,11 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
       return res.status(400).json({
         message: "Please provide all required booking and payment details.",
       });
+    }
+
+    const schedule = splitTravelSchedule(travelDate);
+    if (!schedule) {
+      return res.status(400).json({ message: "Please choose a valid pickup date and time." });
     }
 
     // ========================================
@@ -228,12 +234,13 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
         rate_per_km,
         total_fare,
         travel_date,
+        travel_time,
         status
       )
       VALUES
       (
         $1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11, $12, $13, $14
+        $8, $9, $10, $11, $12, $13, $14, $15
       )
       RETURNING *
       `,
@@ -250,7 +257,8 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
         vehicleType,
         ratePerKm,
         totalFare,
-        travelDate,
+        schedule.date,
+        schedule.time,
         "pending",
       ]
     );
@@ -320,7 +328,7 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
     const rows = [
       { label: "Booking reference", value: booking.booking_reference },
       { label: "Route", value: `${booking.from_location} → ${booking.to_location}` },
-      { label: "Travel date", value: String(booking.travel_date) },
+      { label: "Pickup", value: `${booking.travel_date}${booking.travel_time ? ` · ${String(booking.travel_time).slice(0, 5)}` : ""} (India time)` },
       { label: "Vehicle", value: booking.vehicle_type },
       { label: "Fare", value: `₹${totalFare.toLocaleString("en-IN")}` },
       { label: "Advance submitted", value: `₹${advanceAmount.toLocaleString("en-IN")}` },
@@ -365,6 +373,7 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
         totalFare,
         advanceAmount,
         travelDate: booking.travel_date,
+        travelTime: booking.travel_time,
       },
 
       payment: {

@@ -4,8 +4,7 @@ import axios from "axios";
 import API from "../services/api";
 import LocationInput from "../components/LocationInput";
 import Sidebar from "../components/Sidebar";
-import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles, X, Landmark, Trees, MapPin, IndianRupee, ExternalLink } from "lucide-react";
-import { getRoutePlaceSuggestions } from "../data/destinations";
+import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ChevronLeft, ChevronRight, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles, X, MapPin, IndianRupee } from "lucide-react";
 
 function getStoredUser() {
   try {
@@ -19,14 +18,6 @@ function getStoredUser() {
 function readBookingDraft() {
   try { return JSON.parse(sessionStorage.getItem("gotrip-booking-draft") || "{}"); }
   catch { return {}; }
-}
-
-function getLocalDateString() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function getRouteSvgPoints(coordinates = []) {
@@ -65,7 +56,159 @@ function getMapLabelPosition(point = [], placement = "above") {
 
 function shortMapName(value = "") {
   const firstPart = String(value).split(",")[0].trim();
-  return firstPart.length > 22 ? `${firstPart.slice(0, 20)}…` : firstPart;
+  return firstPart.length > 32 ? `${firstPart.slice(0, 30)}…` : firstPart;
+}
+
+function parseClockValue(value = "10:00") {
+  const [rawHour, rawMinute] = String(value || "10:00").split(":");
+  const hour24 = Number(rawHour);
+  const hour = Number.isFinite(hour24) && hour24 >= 0 && hour24 <= 23 ? hour24 : 10;
+  const minuteValue = Number(rawMinute);
+  const minute = Number.isFinite(minuteValue) && minuteValue >= 0 && minuteValue <= 59 ? minuteValue : 0;
+  return { hour: String(hour % 12 || 12).padStart(2, "0"), minute: String(minute).padStart(2, "0"), period: hour >= 12 ? "PM" : "AM" };
+}
+
+function ClockTimePicker({ value, onChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [draft, setDraft] = useState(() => parseClockValue(value));
+  useEffect(() => {
+    if (!isOpen) setDraft(parseClockValue(value));
+  }, [value, isOpen]);
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isOpen]);
+
+  const timeLabel = new Date(`2000-01-01T${value || "10:00"}:00`).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+  const saveTime = () => {
+    const hour12 = Number(draft.hour) % 12;
+    const hour24 = hour12 + (draft.period === "PM" ? 12 : 0);
+    onChange(`${String(hour24).padStart(2, "0")}:${draft.minute}`);
+    setIsOpen(false);
+  };
+
+  return (
+    <div className="dashboard-time-picker">
+      <button className="dashboard-time-trigger" type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls="dashboard-time-picker-panel" onClick={() => setIsOpen((open) => !open)}>
+        <Clock3 size={16} aria-hidden="true" />
+        <span>{timeLabel}</span>
+        <span className="dashboard-time-trigger-hint">Change</span>
+      </button>
+      {isOpen && (
+        <div className="dashboard-time-panel" id="dashboard-time-picker-panel" role="dialog" aria-label="Choose pickup time">
+          <div className="dashboard-time-panel-heading"><Clock3 size={18} /><div><strong>Set your pickup time</strong><span>Choose an hour, minute and AM / PM below.</span></div></div>
+          <div className="dashboard-time-selects">
+            <label><span>Hour</span><select value={draft.hour} onChange={(event) => setDraft((current) => ({ ...current, hour: event.target.value }))}>{Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0")).map((hour) => <option key={hour} value={hour}>{hour}</option>)}</select></label>
+            <label><span>Minute</span><select value={draft.minute} onChange={(event) => setDraft((current) => ({ ...current, minute: event.target.value }))}>{Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0")).map((minute) => <option key={minute} value={minute}>{minute}</option>)}</select></label>
+            <label className="dashboard-time-period"><span>AM / PM</span><select value={draft.period} onChange={(event) => setDraft((current) => ({ ...current, period: event.target.value }))}><option value="AM">AM</option><option value="PM">PM</option></select></label>
+          </div>
+          <div className="dashboard-time-panel-footer"><span>Selected time<br /><strong>{draft.hour}:{draft.minute} {draft.period}</strong></span><button type="button" onClick={saveTime}>Apply time</button></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function dateFromValue(value) {
+  if (!value) return null;
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day, 12);
+}
+
+function dateToValue(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function TravelDatePicker({ value, onChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [viewDate, setViewDate] = useState(() => dateFromValue(value) || new Date());
+  useEffect(() => {
+    if (!isOpen && value) setViewDate(dateFromValue(value));
+  }, [value, isOpen]);
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isOpen]);
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const monthStart = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1, 12);
+  const gridStart = new Date(monthStart);
+  gridStart.setDate(monthStart.getDate() - monthStart.getDay());
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart);
+    date.setDate(gridStart.getDate() + index);
+    return date;
+  });
+  const selectedDate = dateFromValue(value);
+  const dateLabel = value
+    ? `${value.slice(8, 10)}-${value.slice(5, 7)}-${value.slice(0, 4)}`
+    : "Choose a date";
+  const monthLabel = viewDate.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1, 12);
+  const displayedMonthStart = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1, 12);
+  const canGoBack = displayedMonthStart > currentMonthStart;
+
+  const selectDate = (date) => {
+    onChange(dateToValue(date));
+    setIsOpen(false);
+  };
+  const moveMonth = (amount) => setViewDate((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1, 12));
+
+  return (
+    <div className="dashboard-date-picker">
+      <button className="dashboard-date-trigger" type="button" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls="dashboard-date-picker-panel" onClick={() => setIsOpen((open) => !open)}>
+        <CalendarDays size={16} aria-hidden="true" />
+        <span>{dateLabel}</span>
+        <span className="dashboard-date-trigger-hint">{value ? "Change" : "Pick date"}</span>
+      </button>
+      {isOpen && (
+        <div className="dashboard-calendar-panel" id="dashboard-date-picker-panel" role="dialog" aria-label="Choose travel date">
+          <div className="dashboard-calendar-heading">
+            <div><strong>Choose travel date</strong><span>Past dates aren’t available</span></div>
+            <div className="dashboard-calendar-nav">
+              <button type="button" aria-label="Previous month" disabled={!canGoBack} onClick={() => moveMonth(-1)}><ChevronLeft size={17} /></button>
+              <button type="button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={17} /></button>
+            </div>
+          </div>
+          <div className="dashboard-calendar-month" aria-live="polite">{monthLabel}</div>
+          <div className="dashboard-calendar-grid" role="grid" aria-label={monthLabel}>
+            {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => <span className="dashboard-calendar-weekday" role="columnheader" key={day}>{day}</span>)}
+            {days.map((date) => {
+              const isCurrentMonth = date.getMonth() === viewDate.getMonth();
+              const isPast = date < today;
+              const isToday = dateToValue(date) === dateToValue(today);
+              const isSelected = selectedDate && dateToValue(date) === dateToValue(selectedDate);
+              return (
+                <button
+                  className={`dashboard-calendar-day${isCurrentMonth ? "" : " is-outside"}${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}`}
+                  type="button"
+                  role="gridcell"
+                  key={dateToValue(date)}
+                  disabled={isPast}
+                  aria-label={date.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+                  aria-pressed={Boolean(isSelected)}
+                  onClick={() => selectDate(date)}
+                >{date.getDate()}</button>
+              );
+            })}
+          </div>
+          <div className="dashboard-calendar-footer">
+            <button className="dashboard-calendar-clear" type="button" onClick={() => { onChange(""); setIsOpen(false); }}>Clear</button>
+            <button className="dashboard-calendar-today" type="button" onClick={() => selectDate(today)}>Today</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function estimateTollRange(distanceKm) {
@@ -116,6 +259,7 @@ export default function Dashboard() {
   const [distance, setDistance] = useState(0);
   const [routeDurationMinutes, setRouteDurationMinutes] = useState(null);
   const [routeViaPlace, setRouteViaPlace] = useState("");
+  const [routeViaKind, setRouteViaKind] = useState("");
   const [loadingRoutePlace, setLoadingRoutePlace] = useState(false);
   const [routeGeometry, setRouteGeometry] = useState([]);
   const [routeCoordinates, setRouteCoordinates] = useState(null);
@@ -169,6 +313,7 @@ export default function Dashboard() {
     setRouteCoordinates(null);
     setRouteSource("estimate");
     setRouteViaPlace("");
+    setRouteViaKind("");
     setRouteError("");
   }
 
@@ -257,6 +402,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (routeGeometry.length < 2) {
       setRouteViaPlace("");
+      setRouteViaKind("");
       setLoadingRoutePlace(false);
       return undefined;
     }
@@ -265,20 +411,27 @@ export default function Dashboard() {
     const midpoint = routeGeometry[Math.floor(routeGeometry.length / 2)];
     const [longitude, latitude] = midpoint;
     setRouteViaPlace("");
+    setRouteViaKind("");
     setLoadingRoutePlace(true);
 
     const lookupTimer = setTimeout(async () => {
       try {
         const response = await axios.get("https://nominatim.openstreetmap.org/reverse", {
-          params: { format: "jsonv2", lat: latitude, lon: longitude, zoom: 10, addressdetails: 1 },
+          params: { format: "jsonv2", lat: latitude, lon: longitude, zoom: 16, addressdetails: 1, extratags: 1 },
           headers: { "Accept-Language": "en" },
           timeout: 5000,
           signal: controller.signal
         });
         const address = response.data?.address || {};
         const viaName = address.village || address.town || address.city || address.municipality || address.locality || address.suburb || "";
+        const category = String(response.data?.category || response.data?.class || "").toLowerCase();
+        const isLandmark = Boolean(response.data?.name && ["amenity", "historic", "tourism", "leisure"].includes(category));
+        const placeName = isLandmark ? response.data.name : viaName;
         const selectedCities = [from.split(",")[0], to.split(",")[0]].map((name) => name.trim().toLowerCase());
-        if (viaName && !selectedCities.includes(viaName.toLowerCase())) setRouteViaPlace(viaName);
+        if (placeName && !selectedCities.includes(placeName.toLowerCase())) {
+          setRouteViaPlace(placeName);
+          setRouteViaKind(isLandmark ? "landmark" : "locality");
+        }
       } catch (error) {
         if (!axios.isCancel(error) && error.name !== "CanceledError") console.warn("Route place lookup unavailable", error.message);
       } finally {
@@ -483,7 +636,6 @@ export default function Dashboard() {
     navigate("/signin");
   }
 
-  const today = getLocalDateString();
   const advanceAmount = tripType === "outstation" ? 200 : 150;
   const upiQrString = `upi://pay?pa=8465826241-3@ybl&pn=GoTrip&am=${advanceAmount}&cu=INR`;
   const routeSvgPoints = getRouteSvgPoints(routeGeometry);
@@ -498,7 +650,6 @@ export default function Dashboard() {
   const estimatedArrival = estimateArrivalTime(travelDate, tripTime, journeyDurationMinutes);
   const tollEstimate = estimateTollRange(distance);
   const formatRupees = (amount) => `₹${Number(amount).toLocaleString("en-IN")}`;
-  const routePlaceSuggestions = tripType === "outstation" ? getRoutePlaceSuggestions(from, to, routeViaPlace) : [];
 
   return (
     <div className="dashboard-page has-sidebar" style={styles.dashboardPage}>
@@ -599,8 +750,8 @@ export default function Dashboard() {
             </header>
             <div className="dashboard-date-section" style={styles.dateSection}>
               <div className="dashboard-date-fields" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-                <div><label style={styles.dateLabel}><CalendarDays size={14} /> Select Travel Date</label><input type="date" min={today} value={travelDate} onChange={(e) => setTravelDate(e.target.value)} style={styles.dateInput} /></div>
-                <div><label style={styles.dateLabel}><Clock3 size={14} /> Pickup Time</label><input type="time" value={tripTime} onChange={(e) => setTripTime(e.target.value)} style={styles.dateInput} /></div>
+                <div><label style={styles.dateLabel}><CalendarDays size={14} /> Select Travel Date</label><TravelDatePicker value={travelDate} onChange={setTravelDate} /></div>
+                <div><label style={styles.dateLabel}><Clock3 size={14} /> Pickup Time</label><ClockTimePicker value={tripTime} onChange={setTripTime} /></div>
               </div>
             </div>
             <div className="dashboard-route-summary" style={styles.routeSummary}>
@@ -636,13 +787,13 @@ export default function Dashboard() {
                     <text x="1" y="1" textAnchor="end">{shortMapName(to)}</text>
                   </g>
                   {routeViaPlace && <g className="dashboard-map-place-label dashboard-map-place-via" transform={`translate(${routeMidLabel.x} ${routeMidLabel.y})`}>
-                    <rect x="-7" y="-13" width={Math.max(62, shortMapName(routeViaPlace).length * 6.2 + 16)} height="20" rx="8" />
-                    <text x="1" y="1">{shortMapName(routeViaPlace)}</text>
+                    <rect x={-Math.max(62, shortMapName(routeViaPlace).length * 6.2 + 16) / 2} y="-13" width={Math.max(62, shortMapName(routeViaPlace).length * 6.2 + 16)} height="20" rx="8" />
+                    <text x="0" y="1" textAnchor="middle">{shortMapName(routeViaPlace)}</text>
                   </g>}
                 </svg>
                 <div className="dashboard-route-map-footer">
                   <span><MapPin className="dashboard-route-pin dashboard-route-pin-start" size={14} aria-hidden="true" />Pickup <strong>{from.split(",")[0]}</strong></span>
-                  {routeViaPlace ? <span className="dashboard-route-via"><MapPin className="dashboard-route-pin dashboard-route-pin-via" size={14} aria-hidden="true" />{routeSource === "road" ? "Nearby" : "Approx. midpoint"} <strong>{routeViaPlace}</strong></span> : loadingRoutePlace ? <span className="dashboard-route-via-loading">Finding nearby village or city…</span> : null}
+                  {routeViaPlace ? <span className="dashboard-route-via"><MapPin className="dashboard-route-pin dashboard-route-pin-via" size={14} aria-hidden="true" />{routeViaKind === "landmark" ? "Landmark near route" : routeSource === "road" ? "Nearby place" : "Approx. midpoint"} <strong>{routeViaPlace}</strong></span> : loadingRoutePlace ? <span className="dashboard-route-via-loading">Finding nearby landmark or locality…</span> : null}
                   <span><MapPin className="dashboard-route-pin dashboard-route-pin-end" size={14} aria-hidden="true" />Drop <strong>{to.split(",")[0]}</strong></span>
                   <span className="dashboard-route-arrival"><strong>Est. {formatJourneyDuration(journeyDurationMinutes)}</strong> · Arrive {estimatedArrival}{routeDurationMinutes ? "" : " · approx."}</span>
                   <span className="dashboard-route-tolls" aria-label={`Estimated tolls from ${from} to ${to}`}>
@@ -652,43 +803,6 @@ export default function Dashboard() {
                   {routeCoordinates && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${routeCoordinates.origin.lat},${routeCoordinates.origin.lng}%3B${routeCoordinates.destination.lat},${routeCoordinates.destination.lng}`} target="_blank" rel="noreferrer">Open map <ArrowRight size={14} /></a>}
                 </div>
                 <p className="dashboard-toll-disclaimer">Toll amount is a rough car estimate based on distance; actual plazas and rates depend on the selected road. Tolls are separate from the cab fare.</p>
-              </section>
-            )}
-
-            {routePlaceSuggestions.length > 0 && (
-              <section className="dashboard-route-places" aria-labelledby="dashboard-route-places-title">
-                <div className="dashboard-route-places-heading">
-                  <div>
-                    <span className="about-eyebrow">MAKE A STOP ALONG THE WAY</span>
-                    <h3 id="dashboard-route-places-title">Temples & places to explore</h3>
-                    <p>Temple highlights and sightseeing ideas around the cities on your trip.</p>
-                  </div>
-                  <span className="dashboard-route-places-badge"><MapPin size={14} /> Route picks</span>
-                </div>
-                <div className="dashboard-route-places-grid">
-                  {routePlaceSuggestions.map((place) => {
-                    const isTemple = place.type === "Temple";
-                    const mapUrl = `https://www.openstreetmap.org/search?query=${encodeURIComponent(`${place.name}, ${place.location}, India`)}`;
-                    return (
-                      <article className="dashboard-route-place-card" key={place.name}>
-                        <div className={`dashboard-route-place-icon ${isTemple ? "is-temple" : "is-sight"}`} aria-hidden="true">
-                          {isTemple ? <Landmark size={19} /> : <Trees size={19} />}
-                        </div>
-                        <div className="dashboard-route-place-content">
-                          <span className="dashboard-route-place-type">{place.type}</span>
-                          <h4>{place.name}</h4>
-                          <span className="dashboard-route-place-location"><MapPin size={13} />{place.location}</span>
-                          <p>{place.description}</p>
-                          <div className="dashboard-route-place-links">
-                            <a href={place.detailsUrl} target="_blank" rel="noreferrer">Visit info <ExternalLink size={13} /></a>
-                            <a href={mapUrl} target="_blank" rel="noreferrer">Open map <ArrowRight size={13} /></a>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-                <p className="dashboard-route-places-note">These are regional suggestions, not confirmed route stops. Detour distance is not included in your fare or arrival estimate. Check official darshan, entry and visiting information before you go.</p>
               </section>
             )}
 
