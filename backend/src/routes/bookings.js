@@ -143,7 +143,8 @@ router.post("/", authenticate, async (req, res) => {
         vehicle_type,
         rate_per_km,
         total_fare,
-        travel_date
+        travel_date,
+        status
       )
       VALUES
       (
@@ -159,7 +160,8 @@ router.post("/", authenticate, async (req, res) => {
         $10,
         $11,
         $12,
-        $13
+        $13,
+        $14
       )
       RETURNING *
       `,
@@ -177,6 +179,7 @@ router.post("/", authenticate, async (req, res) => {
         rate,
         fare,
         travelDate || null,
+        "pending",
       ]
     );
 
