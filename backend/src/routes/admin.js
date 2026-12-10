@@ -194,7 +194,9 @@ router.patch("/bookings/:id/refund-status", ...adminAccess, async (req, res) => 
     }
     const updated = await client.query(`
       UPDATE payment_verifications
-      SET refund_status = 'processed', refund_processed_at = CURRENT_TIMESTAMP
+      SET refund_status = 'processed',
+          refund_processed_at = CURRENT_TIMESTAMP,
+          status = 'verified'
       WHERE id = $1
       RETURNING *
     `, [payment.id]);

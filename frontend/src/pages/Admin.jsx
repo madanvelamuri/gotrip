@@ -173,7 +173,12 @@ export default function Admin() {
     try {
       const response = await API.patch(`/admin/bookings/${bookingId}/refund-status`);
       setPaymentProof((prev) => prev ? { ...prev, ...response.data?.payment } : prev);
-      setSelectedBooking((prev) => prev?.id === bookingId ? { ...prev, refund_status: "processed", refund_processed_at: new Date().toISOString() } : prev);
+      setSelectedBooking((prev) => prev?.id === bookingId ? {
+        ...prev,
+        payment_status: response.data?.payment?.status || "verified",
+        refund_status: "processed",
+        refund_processed_at: response.data?.payment?.refund_processed_at || new Date().toISOString()
+      } : prev);
       setSuccessModalMessage("Refund marked processed. The customer has been emailed.");
       await loadBookings();
     } catch (err) {
@@ -301,8 +306,10 @@ export default function Admin() {
   const effectiveUtr = paymentProof?.transaction_ref || selectedBooking?.transaction_ref;
   const effectiveAmount = paymentProof?.amount || selectedBooking?.advance_amount;
   const effectiveUpi = paymentProof?.upi_id || selectedBooking?.upi_id || "8465826241-3@ybl";
-  const effectivePaymentStatus = paymentProof?.status || selectedBooking?.payment_status || "pending";
   const effectiveRefundStatus = paymentProof?.refund_status || selectedBooking?.refund_status || "not_required";
+  const effectivePaymentStatus = effectiveRefundStatus === "processed"
+    ? "verified"
+    : paymentProof?.status || selectedBooking?.payment_status || "pending";
   const effectiveRefundAmount = paymentProof?.refund_amount || selectedBooking?.refund_amount;
 
   return (
@@ -1654,6 +1661,7 @@ const styles = {
   },
   modalRouteSummary: {
     backgroundColor: "#f8fafc",
+    color: "#263e2e",
     padding: "14px 16px",
     borderRadius: "10px",
     border: "1px solid #e2e8f0",
