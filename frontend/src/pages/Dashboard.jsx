@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import API from "../services/api";
 import LocationInput from "../components/LocationInput";
 import Sidebar from "../components/Sidebar";
-import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles, X, Landmark, Trees, MapPin, ExternalLink } from "lucide-react";
+import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles, X, Landmark, Trees, MapPin, IndianRupee, ExternalLink } from "lucide-react";
 import { getRoutePlaceSuggestions } from "../data/destinations";
 
 function getStoredUser() {
@@ -57,6 +57,17 @@ function getRouteSvgPoints(coordinates = []) {
   }).join(" ");
 }
 
+function getMapLabelPosition(point = [], placement = "above") {
+  const x = Number(point[0]) || 0;
+  const y = Number(point[1]) || 80;
+  return { x: Math.max(10, Math.min(590, x)), y: Math.max(18, Math.min(150, y + (placement === "below" ? 20 : -14))) };
+}
+
+function shortMapName(value = "") {
+  const firstPart = String(value).split(",")[0].trim();
+  return firstPart.length > 22 ? `${firstPart.slice(0, 20)}…` : firstPart;
+}
+
 function estimateTollRange(distanceKm) {
   const distance = Number(distanceKm) || 0;
   if (distance < 50) return { low: 0, high: 0 };
@@ -95,7 +106,9 @@ export default function Dashboard() {
 
   const [tripType, setTripType] = useState("outstation");
   const [from, setFrom] = useState(() => readBookingDraft().from || "");
+  const [fromCoords, setFromCoords] = useState(null);
   const [to, setTo] = useState(() => readBookingDraft().to || "");
+  const [toCoords, setToCoords] = useState(null);
   const [localPackage, setLocalPackage] = useState("4_40");
   const [travelDate, setTravelDate] = useState(() => readBookingDraft().travelDate || "");
   const [tripTime, setTripTime] = useState(() => readBookingDraft().tripTime || "10:00");
@@ -110,6 +123,8 @@ export default function Dashboard() {
   const [pricing, setPricing] = useState([]);
   const [searched, setSearched] = useState(false);
   const [searchingRoute, setSearchingRoute] = useState(false);
+  const [routeError, setRouteError] = useState("");
+  const routeSearchController = useRef(null);
   const [loadingPricing, setLoadingPricing] = useState(true);
   const [bookingVehicle, setBookingVehicle] = useState(null);
 
@@ -143,6 +158,32 @@ export default function Dashboard() {
   const [successModalMessage, setSuccessModalMessage] = useState("");
   const [successActionCallback, setSuccessActionCallback] = useState(null);
 
+  function clearRoutePreview() {
+    routeSearchController.current?.abort();
+    routeSearchController.current = null;
+    setSearchingRoute(false);
+    setSearched(false);
+    setDistance(0);
+    setRouteDurationMinutes(null);
+    setRouteGeometry([]);
+    setRouteCoordinates(null);
+    setRouteSource("estimate");
+    setRouteViaPlace("");
+    setRouteError("");
+  }
+
+  function handlePickupChange(value, coordinates = null) {
+    setFrom(value);
+    setFromCoords(coordinates);
+    clearRoutePreview();
+  }
+
+  function handleDestinationChange(value, coordinates = null) {
+    setTo(value);
+    setToCoords(coordinates);
+    clearRoutePreview();
+  }
+
   useEffect(() => {
     try {
       const previousDraft = readBookingDraft();
@@ -158,7 +199,11 @@ export default function Dashboard() {
     if (!selectedDestination) return;
     setTripType("outstation");
     setTo(selectedDestination);
-    if (location.state.pickup) setFrom(location.state.pickup);
+    setToCoords(null);
+    if (location.state.pickup) {
+      setFrom(location.state.pickup);
+      setFromCoords(null);
+    }
     setSearched(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
     window.requestAnimationFrame(() => document.querySelector(".dashboard-route-form input")?.focus({ preventScroll: true }));
@@ -275,26 +320,58 @@ export default function Dashboard() {
 
     if (tripType === "outstation") {
       if (!to.trim()) { alert("Please select a destination location."); return; }
+      const controller = new AbortController();
+      routeSearchController.current?.abort();
+      routeSearchController.current = controller;
       setSearchingRoute(true);
+      setSearched(false);
+      setDistance(0);
       setRouteDurationMinutes(null);
+      setRouteGeometry([]);
+      setRouteCoordinates(null);
+      setRouteSource("estimate");
+      setRouteError("");
       try {
-        const response = await API.post("/location/calculate-distance", { origin: from.trim(), destination: to.trim() });
+        const response = await API.post("/location/calculate-distance", {
+          origin: from.trim(),
+          destination: to.trim(),
+          originCoords: fromCoords,
+          destinationCoords: toCoords,
+        }, { signal: controller.signal });
+        if (response.data?.routeSource !== "road" || !Array.isArray(response.data?.routeGeometry) || response.data.routeGeometry.length < 2) {
+          throw new Error("The map service did not return a driving route. Please try again.");
+        }
         setDistance(response.data.distanceKm);
         setRouteDurationMinutes(Number(response.data.durationMinutes) || null);
-        setRouteGeometry(response.data.routeGeometry || []);
+        setRouteGeometry(response.data.routeGeometry);
         setRouteCoordinates(response.data.originCoords && response.data.destinationCoords
-          ? { origin: response.data.originCoords, destination: response.data.destinationCoords }
+          ? {
+              origin: response.data.originCoords,
+              destination: response.data.destinationCoords,
+              approximate: response.data.originCoords.source === "city-center" || response.data.destinationCoords.source === "city-center",
+            }
           : null);
-        setRouteSource(response.data.routeSource || "estimate");
+        setFromCoords(response.data.originCoords || fromCoords);
+        setToCoords(response.data.destinationCoords || toCoords);
+        setRouteSource("road");
         setSearched(true);
-      } catch (error) { alert("Could not calculate exact route distance."); }
-      finally { setSearchingRoute(false); }
+      } catch (error) {
+        if (error.name !== "CanceledError" && error.code !== "ERR_CANCELED") {
+          setRouteError(error.response?.data?.message || error.message || "Could not calculate the road route. Please check the locations and try again.");
+        }
+      } finally {
+        if (routeSearchController.current === controller) {
+          routeSearchController.current = null;
+          setSearchingRoute(false);
+        }
+      }
     } else {
       let packageKm = 40;
       if (localPackage === "8_80") packageKm = 80;
       if (localPackage === "12_120") packageKm = 120;
       if (localPackage === "24_240") packageKm = 240;
       if (localPackage === "48_480") packageKm = 480;
+      setRouteError("");
       setDistance(packageKm);
       setSearched(true);
     }
@@ -345,7 +422,11 @@ export default function Dashboard() {
       const response = await API.post("/payments/verify", {
         tripType,
         from: from.trim(),
+        fromLat: routeCoordinates?.origin?.lat ?? null,
+        fromLng: routeCoordinates?.origin?.lng ?? null,
         to: tripLabel,
+        toLat: routeCoordinates?.destination?.lat ?? null,
+        toLng: routeCoordinates?.destination?.lng ?? null,
         distanceKm: Number(distance),
         vehicleType: pendingVehicle.vehicle_type,
         travelDate: scheduledDateTime,
@@ -406,8 +487,13 @@ export default function Dashboard() {
   const advanceAmount = tripType === "outstation" ? 200 : 150;
   const upiQrString = `upi://pay?pa=8465826241-3@ybl&pn=GoTrip&am=${advanceAmount}&cu=INR`;
   const routeSvgPoints = getRouteSvgPoints(routeGeometry);
-  const routeSvgStart = routeSvgPoints.split(" ")[0].split(",");
-  const routeSvgEnd = routeSvgPoints.split(" ").at(-1).split(",");
+  const routeSvgCoordinates = routeSvgPoints.split(" ").map((point) => point.split(",").map(Number));
+  const routeSvgStart = routeSvgCoordinates[0] || [24, 80];
+  const routeSvgEnd = routeSvgCoordinates.at(-1) || [576, 80];
+  const routeSvgMid = routeSvgCoordinates[Math.floor(routeSvgCoordinates.length / 2)] || [300, 80];
+  const routeStartLabel = getMapLabelPosition(routeSvgStart, routeSvgStart[1] < 35 ? "below" : "above");
+  const routeEndLabel = getMapLabelPosition(routeSvgEnd, routeSvgEnd[1] < 35 ? "below" : "above");
+  const routeMidLabel = getMapLabelPosition(routeSvgMid, routeSvgMid[1] < 35 ? "below" : "above");
   const journeyDurationMinutes = routeDurationMinutes || Math.max(1, Math.round((Number(distance) / 45) * 60));
   const estimatedArrival = estimateArrivalTime(travelDate, tripTime, journeyDurationMinutes);
   const tollEstimate = estimateTollRange(distance);
@@ -434,10 +520,10 @@ export default function Dashboard() {
 
           <div className="dashboard-booking-card" style={styles.bookingBox}>
             <div className="dashboard-trip-tabs" style={styles.tripTabs} role="group" aria-label="Choose your trip type">
-              <button type="button" className="dashboard-trip-option" aria-pressed={tripType === "outstation"} style={{ ...styles.tripTabBtn, ...(tripType === "outstation" ? styles.tripTabActive : {}) }} onClick={() => { setTripType("outstation"); setSearched(false); }}>
+              <button type="button" className="dashboard-trip-option" aria-pressed={tripType === "outstation"} style={{ ...styles.tripTabBtn, ...(tripType === "outstation" ? styles.tripTabActive : {}) }} onClick={() => { clearRoutePreview(); setTripType("outstation"); }}>
                 <span className="dashboard-trip-icon" aria-hidden="true">🚗</span><span className="dashboard-trip-copy"><strong>Outstation Cabs</strong><small>One-way and round trips</small></span>
               </button>
-              <button type="button" className="dashboard-trip-option" aria-pressed={tripType === "local"} style={{ ...styles.tripTabBtn, ...(tripType === "local" ? styles.tripTabActive : {}) }} onClick={() => { setTripType("local"); setSearched(false); }}>
+              <button type="button" className="dashboard-trip-option" aria-pressed={tripType === "local"} style={{ ...styles.tripTabBtn, ...(tripType === "local" ? styles.tripTabActive : {}) }} onClick={() => { clearRoutePreview(); setTripType("local"); }}>
                 <span className="dashboard-trip-icon" aria-hidden="true">🏙️</span><span className="dashboard-trip-copy"><strong>Local City Rentals</strong><small>Hourly and full-day packages</small></span>
               </button>
             </div>
@@ -446,12 +532,12 @@ export default function Dashboard() {
               <div className="dashboard-inputs-grid" style={styles.inputsGrid}>
                 <div className="dashboard-field" style={styles.inputGroupWrapper}>
                   <label style={styles.fieldLabel}>{tripType === "outstation" ? "Pickup Location" : "City / Pickup Area"}</label>
-                  <LocationInput value={from} onChange={setFrom} placeholder="Enter pickup city or use GPS" showCurrentLocation={true} />
+                  <LocationInput value={from} onChange={handlePickupChange} placeholder="Enter pickup city or use GPS" showCurrentLocation={true} />
                 </div>
                 {tripType === "outstation" ? (
                   <div className="dashboard-field" style={styles.inputGroupWrapper}>
                     <label style={styles.fieldLabel}>Destination Location</label>
-                    <LocationInput value={to} onChange={setTo} placeholder="Enter destination city" showCurrentLocation={false} />
+                    <LocationInput value={to} onChange={handleDestinationChange} placeholder="Enter destination city" showCurrentLocation={false} />
                   </div>
                 ) : (
                   <div className="dashboard-field" style={styles.inputGroupWrapper}>
@@ -466,6 +552,7 @@ export default function Dashboard() {
                   </div>
                 )}
               </div>
+              {routeError && <p className="dashboard-route-error" role="alert">{routeError}</p>}
               <button type="submit" className="dashboard-search-button" style={{ ...styles.primaryButton, ...(searchingRoute ? styles.buttonDisabled : {}) }} disabled={searchingRoute} aria-busy={searchingRoute}>
                 {searchingRoute ? <><span className="dashboard-button-spinner" aria-hidden="true" />Calculating your route…</> : tripType === "outstation" ? "🔍 Search Outstation Cabs" : "⚡ Check Local Rates"}
               </button>
@@ -522,28 +609,44 @@ export default function Dashboard() {
                 <strong className="dashboard-route-point" style={styles.routePoint}>{from}</strong>
                 {tripType === "outstation" && <><ArrowRight size={17} /><strong className="dashboard-route-point" style={styles.routePoint}>{to}</strong></>}
               </div>
-              <span className="dashboard-distance-badge" style={styles.distanceBadge}>{tripType === "outstation" ? `Distance: ${distance} KM` : `Limit: ${distance} KM`}</span>
+              <span className="dashboard-distance-badge" style={styles.distanceBadge}>{tripType === "outstation" ? `Road distance: ${Number(distance).toFixed(1)} KM` : `Limit: ${distance} KM`}</span>
             </div>
 
             {tripType === "outstation" && (
               <section className="dashboard-route-map" aria-label={`Route preview from ${from} to ${to}`}>
                 <div className="dashboard-route-map-heading">
                   <div><span>ROUTE PREVIEW</span><strong>{from.split(",")[0]} <ArrowRight size={15} /> {to.split(",")[0]}</strong></div>
-                  <span className="dashboard-route-map-distance">{distance} km · {routeSource === "road" ? "road route" : "approximate route"}</span>
+                  <span className="dashboard-route-map-distance">{Number(distance).toFixed(1)} km · {routeSource === "road" ? routeCoordinates?.approximate ? "road route from city centres" : "road route" : "route unavailable"}</span>
                 </div>
-                <svg className="dashboard-route-map-svg" viewBox="0 0 600 160" role="img" aria-label={routeSource === "road" ? "Road route path between selected locations" : "Estimated straight route between selected locations"}>
+                <div className="dashboard-map-toll-chip" aria-label={`Approximate toll estimate ${tollEstimate.high ? `${formatRupees(tollEstimate.low)} to ${formatRupees(tollEstimate.high)}` : "unavailable"}`}>
+                  <IndianRupee size={15} aria-hidden="true" />
+                  <span><small>Estimated tolls</small><strong>{tollEstimate.high ? `${formatRupees(tollEstimate.low)}–${formatRupees(tollEstimate.high)}` : "Check route"}</strong></span>
+                </div>
+                <svg className="dashboard-route-map-svg" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label={routeSource === "road" ? "Road route path between selected locations" : "Estimated straight route between selected locations"}>
                   <path className="dashboard-route-map-road" d="M0 28 C110 70 130 4 240 36 S395 127 600 58 M0 132 C115 96 176 153 288 112 S440 22 600 100" />
                   <polyline className={`dashboard-route-map-path ${routeSource === "road" ? "is-road-route" : "is-estimated-route"}`} points={routeSvgPoints} />
                   <circle className="dashboard-route-map-start" cx={routeSvgStart[0]} cy={routeSvgStart[1]} r="8" />
                   <circle className="dashboard-route-map-end" cx={routeSvgEnd[0]} cy={routeSvgEnd[1]} r="8" />
+                  <g className="dashboard-map-place-label dashboard-map-place-start" transform={`translate(${routeStartLabel.x} ${routeStartLabel.y})`}>
+                    <rect x="-7" y="-13" width={Math.max(55, shortMapName(from).length * 6.2 + 16)} height="20" rx="8" />
+                    <text x="1" y="1">{shortMapName(from)}</text>
+                  </g>
+                  <g className="dashboard-map-place-label dashboard-map-place-end" transform={`translate(${routeEndLabel.x} ${routeEndLabel.y})`}>
+                    <rect x={-Math.max(55, shortMapName(to).length * 6.2 + 16) + 7} y="-13" width={Math.max(55, shortMapName(to).length * 6.2 + 16)} height="20" rx="8" />
+                    <text x="1" y="1" textAnchor="end">{shortMapName(to)}</text>
+                  </g>
+                  {routeViaPlace && <g className="dashboard-map-place-label dashboard-map-place-via" transform={`translate(${routeMidLabel.x} ${routeMidLabel.y})`}>
+                    <rect x="-7" y="-13" width={Math.max(62, shortMapName(routeViaPlace).length * 6.2 + 16)} height="20" rx="8" />
+                    <text x="1" y="1">{shortMapName(routeViaPlace)}</text>
+                  </g>}
                 </svg>
                 <div className="dashboard-route-map-footer">
-                  <span><i className="dashboard-route-dot dashboard-route-dot-start" />Pickup <strong>{from.split(",")[0]}</strong></span>
-                  {routeViaPlace ? <span className="dashboard-route-via"><i className="dashboard-route-dot dashboard-route-dot-via" />{routeSource === "road" ? "Nearby" : "Approx. midpoint"} <strong>{routeViaPlace}</strong></span> : loadingRoutePlace ? <span className="dashboard-route-via-loading">Finding nearby village or city…</span> : null}
-                  <span><i className="dashboard-route-dot dashboard-route-dot-end" />Drop <strong>{to.split(",")[0]}</strong></span>
+                  <span><MapPin className="dashboard-route-pin dashboard-route-pin-start" size={14} aria-hidden="true" />Pickup <strong>{from.split(",")[0]}</strong></span>
+                  {routeViaPlace ? <span className="dashboard-route-via"><MapPin className="dashboard-route-pin dashboard-route-pin-via" size={14} aria-hidden="true" />{routeSource === "road" ? "Nearby" : "Approx. midpoint"} <strong>{routeViaPlace}</strong></span> : loadingRoutePlace ? <span className="dashboard-route-via-loading">Finding nearby village or city…</span> : null}
+                  <span><MapPin className="dashboard-route-pin dashboard-route-pin-end" size={14} aria-hidden="true" />Drop <strong>{to.split(",")[0]}</strong></span>
                   <span className="dashboard-route-arrival"><strong>Est. {formatJourneyDuration(journeyDurationMinutes)}</strong> · Arrive {estimatedArrival}{routeDurationMinutes ? "" : " · approx."}</span>
                   <span className="dashboard-route-tolls" aria-label={`Estimated tolls from ${from} to ${to}`}>
-                    <strong>Toll estimate · {from.split(",")[0]} → {to.split(",")[0]}</strong>
+                    <IndianRupee size={13} aria-hidden="true" /><strong>Toll estimate · {from.split(",")[0]} → {to.split(",")[0]}</strong>
                     <span>{tollEstimate.high ? `${formatRupees(tollEstimate.low)}–${formatRupees(tollEstimate.high)}` : "Check selected road"}</span>
                   </span>
                   {routeCoordinates && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${routeCoordinates.origin.lat},${routeCoordinates.origin.lng}%3B${routeCoordinates.destination.lat},${routeCoordinates.destination.lng}`} target="_blank" rel="noreferrer">Open map <ArrowRight size={14} /></a>}

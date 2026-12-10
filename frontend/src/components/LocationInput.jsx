@@ -76,7 +76,7 @@ export default function LocationInput({
 
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     const controller = new AbortController();
-    setOnlineSuggestions(getLocalSuggestions(query));
+    setOnlineSuggestions(getLocalSuggestions(query).map((label) => ({ label })));
 
     searchTimeoutRef.current = setTimeout(async () => {
       try {
@@ -87,17 +87,24 @@ export default function LocationInput({
         );
 
         if (response.data && Array.isArray(response.data) && response.data.length > 0) {
-          const formattedLocations = response.data.map((item) => item.display_name);
-          setOnlineSuggestions([...new Set([...getLocalSuggestions(query), ...formattedLocations])].slice(0, 6));
+          const formattedLocations = response.data.map((item) => ({
+            label: item.display_name,
+            coords: { lat: Number(item.lat), lng: Number(item.lon), source: "openstreetmap" },
+          }));
+          const suggestions = [
+            ...formattedLocations,
+            ...getLocalSuggestions(query).map((label) => ({ label })),
+          ];
+          setOnlineSuggestions([...new Map(suggestions.map((item) => [item.label, item])).values()].slice(0, 6));
         } else {
           // Fallback to filtering popular locations if API returns empty
-          const filtered = getLocalSuggestions(query);
+          const filtered = getLocalSuggestions(query).map((label) => ({ label }));
           setOnlineSuggestions(filtered);
         }
       } catch (error) {
         // Fallback gracefully on 429 rate-limit or network timeout
         if (axios.isCancel(error) || error.name === "CanceledError") return;
-        setOnlineSuggestions(getLocalSuggestions(query));
+        setOnlineSuggestions(getLocalSuggestions(query).map((label) => ({ label })));
       } finally {
         setIsSearchingOnline(false);
       }
@@ -113,13 +120,14 @@ export default function LocationInput({
   const handleInputChange = (e) => {
     const val = e.target.value;
     setQuery(val);
-    onChange(val);
+    onChange(val, null);
     setIsOpen(true);
   };
 
-  const handleSelectLocation = (loc) => {
+  const handleSelectLocation = (place) => {
+    const loc = typeof place === "string" ? place : place.label;
     setQuery(loc);
-    onChange(loc);
+    onChange(loc, typeof place === "object" ? place.coords || null : null);
     setIsOpen(false);
   };
 
@@ -143,13 +151,13 @@ export default function LocationInput({
 
           const detectedPlace = response.data?.display_name || `Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`;
           setQuery(detectedPlace);
-          onChange(detectedPlace);
+          onChange(detectedPlace, { lat: latitude, lng: longitude, source: "gps" });
           setIsOpen(false);
         } catch (error) {
           console.error("Reverse geocoding error:", error);
           const fallbackCoordsText = `Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`;
           setQuery(fallbackCoordsText);
-          onChange(fallbackCoordsText);
+          onChange(fallbackCoordsText, { lat: latitude, lng: longitude, source: "gps" });
           setIsOpen(false);
         } finally {
           setLoadingLocation(false);
@@ -204,15 +212,15 @@ export default function LocationInput({
             <>
               {isSearchingOnline && <li style={styles.loadingItem}>Checking more locations online…</li>}
               {onlineSuggestions.length > 0 ? (
-              onlineSuggestions.map((item, index) => (
+              onlineSuggestions.map((place, index) => (
                 <li
-                  key={index}
+                  key={`${place.label}-${index}`}
                   style={styles.dropdownItem}
-                  onClick={() => handleSelectLocation(item)}
+                  onClick={() => handleSelectLocation(place)}
                   onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#f1f5f9")}
                   onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "#ffffff")}
                 >
-                  📍 {item}
+                  📍 {place.label}
                 </li>
               ))
             ) : query.length >= 2 ? (

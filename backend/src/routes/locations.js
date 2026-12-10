@@ -4,16 +4,6 @@ import axios from "axios";
 const router = express.Router();
 
 // Fallback regional center points across India to ensure rural/village lookups never fail completely
-const REGIONAL_FALLBACKS = {
-  "andhra pradesh": { lat: 15.9129, lng: 79.7400 },
-  "karnataka": { lat: 15.3173, lng: 75.7139 },
-  "tamil nadu": { lat: 11.1271, lng: 78.6569 },
-  "telangana": { lat: 18.1124, lng: 79.0193 },
-  "maharashtra": { lat: 19.7515, lng: 75.7139 },
-  "kerala": { lat: 10.8505, lng: 76.2711 },
-  "default": { lat: 20.5937, lng: 78.9629 } // Center of India
-};
-
 const CITY_COORDINATES = {
   bengaluru: { lat: 12.9716, lng: 77.5946 },
   bangalore: { lat: 12.9716, lng: 77.5946 },
@@ -41,69 +31,76 @@ const CITY_COORDINATES = {
   kavali: { lat: 14.9132, lng: 79.9929 }
 };
 
-// Helper to calculate straight-line distance using Haversine formula
-function calculateHaversineDistance(lat1, lon1, lat2, lon2) {
-  const R = 6371; // Earth radius in KM
-  const dLat = (lat2 - lat1) * (Math.PI / 180);
-  const dLon = (lon2 - lon1) * (Math.PI / 180);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
-    Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const straightLineKm = R * c;
-  // Apply a 1.25 road-winding factor for realistic driving distance approximation
-  return Math.round(straightLineKm * 1.25);
+const GEOCODE_CACHE = new Map();
+const GEOCODE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+function cacheCoords(key, value) {
+  if (GEOCODE_CACHE.size >= 1000) GEOCODE_CACHE.delete(GEOCODE_CACHE.keys().next().value);
+  GEOCODE_CACHE.set(key, { value, expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS });
+  return value;
 }
 
 // Helper to get precise coordinates for any village, town, or city in India
 async function getCoords(locationName) {
   if (!locationName) return null;
   const cleanQuery = locationName.trim();
+  const cacheKey = cleanQuery.toLowerCase();
+  const cached = GEOCODE_CACHE.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  if (cached) GEOCODE_CACHE.delete(cacheKey);
 
   const gpsCoordinates = cleanQuery.match(/lat:\s*(-?\d+(?:\.\d+)?)[,\s]+(?:lng|lon):\s*(-?\d+(?:\.\d+)?)/i);
   if (gpsCoordinates) {
-    return { lat: Number(gpsCoordinates[1]), lng: Number(gpsCoordinates[2]) };
+    const lat = Number(gpsCoordinates[1]);
+    const lng = Number(gpsCoordinates[2]);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return cacheCoords(cacheKey, { lat, lng, source: "gps" });
+    }
   }
 
-  const normalizedQuery = cleanQuery.toLowerCase();
-  const cityMatch = Object.keys(CITY_COORDINATES).find((city) => normalizedQuery.includes(city));
-  if (cityMatch) return CITY_COORDINATES[cityMatch];
-
   try {
-    // Attempt Nominatim OpenStreetMap query
-    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanQuery)}&format=json&countrycodes=in&limit=1`;
-    const response = await axios.get(url, {
-      headers: { "User-Agent": "GoTripCabBookingApp/2.0" },
-      timeout: 4000,
-      family: 4
+    // Resolve the complete address first. Substring city matches can snap a street
+    // address to the wrong city centre (for example, Kavali also contains Nellore).
+    const response = await axios.get("https://nominatim.openstreetmap.org/search", {
+      params: { q: cleanQuery, format: "jsonv2", countrycodes: "in", limit: 1, addressdetails: 1 },
+      headers: { "User-Agent": "GoTripCabBookingApp/2.1 (route lookup)" },
+      timeout: 9000,
+      family: 4,
     });
-    
-    if (response.data && response.data.length > 0) {
-      return {
-        lat: parseFloat(response.data[0].lat),
-        lng: parseFloat(response.data[0].lon)
-      };
+
+    const match = response.data?.[0];
+    const lat = Number(match?.lat);
+    const lng = Number(match?.lon);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return cacheCoords(cacheKey, {
+        lat,
+        lng,
+        source: "openstreetmap",
+        label: match.display_name,
+      });
     }
   } catch (error) {
     console.warn(`Geocoding lookup warning for "${cleanQuery}":`, error.message);
   }
 
-  // Intelligent Fallback for villages/towns rate-limited or unindexed by Nominatim:
-  // We derive a stable pseudo-random offset based on the string name so distances remain consistent
-  let hash = 0;
-  for (let i = 0; i < cleanQuery.length; i++) {
-    hash = cleanQuery.charCodeAt(i) + ((hash << 5) - hash);
+  // Only fall back when the entire input is a known city. Never invent a point
+  // for an unknown village/address and present it as a real route.
+  const cityParts = cleanQuery.toLowerCase().split(/[,;]/).map((part) => part.trim());
+  const exactCity = cityParts.find((part) => CITY_COORDINATES[part]);
+  if (exactCity) {
+    const point = CITY_COORDINATES[exactCity];
+    return cacheCoords(cacheKey, { ...point, source: "city-center", label: exactCity });
   }
-  const latOffset = (hash % 100) / 100; 
-  const lngOffset = ((hash >> 2) % 100) / 100;
+  return null;
+}
 
-  // Pick regional center or default center of India with a unique offset
-  const baseCoord = REGIONAL_FALLBACKS["karnataka"]; // Default regional anchor for southern/general routing
-  return {
-    lat: baseCoord.lat + (latOffset * 0.5),
-    lng: baseCoord.lng + (lngOffset * 0.5)
-  };
+function validateCoordinates(value) {
+  if (!value || typeof value !== "object") return null;
+  const lat = Number(value.lat);
+  const lng = Number(value.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  const source = ["gps", "city-center"].includes(value.source) ? value.source : "openstreetmap";
+  return { lat, lng, source };
 }
 
 /*
@@ -113,7 +110,7 @@ CALCULATE REAL MAP DISTANCE (Village & Town Support)
 */
 router.post("/calculate-distance", async (req, res) => {
   try {
-    const { origin, destination } = req.body;
+    const { origin, destination, originCoords: providedOriginCoords, destinationCoords: providedDestinationCoords } = req.body;
 
     if (!origin || !destination) {
       return res.status(400).json({ 
@@ -121,9 +118,10 @@ router.post("/calculate-distance", async (req, res) => {
       });
     }
 
-    // Fetch coordinates for origin and destination (with robust fallback)
-    const origCoords = await getCoords(origin);
-    const destCoords = await getCoords(destination);
+    // Resolve each complete location string so the route and displayed km use
+    // the address the customer selected, rather than a substring city match.
+    const origCoords = validateCoordinates(providedOriginCoords) || await getCoords(origin);
+    const destCoords = validateCoordinates(providedDestinationCoords) || await getCoords(destination);
 
     if (!origCoords || !destCoords) {
       return res.status(400).json({ 
@@ -131,10 +129,8 @@ router.post("/calculate-distance", async (req, res) => {
       });
     }
 
-    let distanceKm = null;
-    let durationMinutes = null;
+    let route = null;
     let routeGeometry = null;
-    let routeSource = "estimate";
 
     // Try the primary OSRM endpoint, then the FOSSGIS car router if it is unavailable.
     // Full geometry lets the dashboard draw the actual road shape instead of a straight line.
@@ -145,16 +141,15 @@ router.post("/calculate-distance", async (req, res) => {
     for (const endpoint of routeEndpoints) {
       try {
         const osrmUrl = `${endpoint}/${origCoords.lng},${origCoords.lat};${destCoords.lng},${destCoords.lat}?overview=full&geometries=geojson`;
-        const osrmResponse = await axios.get(osrmUrl, { timeout: 3500, family: 4 });
+        const osrmResponse = await axios.get(osrmUrl, { timeout: 12000, family: 4 });
         const routeData = osrmResponse.data;
 
         if (routeData.code === "Ok" && routeData.routes?.length > 0) {
-          const route = routeData.routes[0];
-          distanceKm = Math.round(route.distance / 1000);
-          durationMinutes = Math.max(1, Math.round(route.duration / 60));
-          routeGeometry = route.geometry?.coordinates || null;
-          if (routeGeometry?.length > 2) {
-            routeSource = "road";
+          const candidate = routeData.routes[0];
+          const candidateGeometry = candidate.geometry?.coordinates;
+          if (Number(candidate.distance) > 0 && Array.isArray(candidateGeometry) && candidateGeometry.length >= 2) {
+            route = candidate;
+            routeGeometry = candidateGeometry;
             break;
           }
         }
@@ -163,27 +158,24 @@ router.post("/calculate-distance", async (req, res) => {
       }
     }
 
-    // Fallback if OSRM didn't return a route
-    if (!distanceKm || distanceKm <= 0) {
-      distanceKm = calculateHaversineDistance(origCoords.lat, origCoords.lng, destCoords.lat, destCoords.lng);
+    if (!route || !routeGeometry) {
+      return res.status(503).json({
+        success: false,
+        code: "ROAD_ROUTE_UNAVAILABLE",
+        message: "A road route could not be calculated right now. Please check the pickup and destination, then try again.",
+      });
     }
-    if (!durationMinutes || !Number.isFinite(durationMinutes)) {
-      durationMinutes = Math.max(1, Math.round((distanceKm / 45) * 60));
-    }
-    if (!routeGeometry) routeGeometry = [[origCoords.lng, origCoords.lat], [destCoords.lng, destCoords.lat]];
 
-    // Ensure minimum distance of at least 2 KM
-    if (distanceKm < 2) {
-      distanceKm = 2;
-    }
+    const distanceKm = Math.round((Number(route.distance) / 1000) * 10) / 10;
+    const durationMinutes = Math.max(1, Math.round(Number(route.duration) / 60));
 
     return res.json({
       success: true,
       distanceKm,
       durationMinutes,
-      durationSource: routeSource === "road" ? "road" : "estimate",
+      durationSource: "road",
       routeGeometry,
-      routeSource,
+      routeSource: "road",
       originCoords: origCoords,
       destinationCoords: destCoords
     });
