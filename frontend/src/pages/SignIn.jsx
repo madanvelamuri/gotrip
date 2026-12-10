@@ -148,7 +148,7 @@ export default function SignIn() {
 
     try {
       const response = await API.post("/auth/forgot-password", { email: resetEmail.trim() });
-      setSuccessMsg(response.data.message || "Reset code generated.");
+      setSuccessMsg("If an account exists for this address, a reset code was sent. Check your inbox.");
       setView("reset");
     } catch (err) {
       console.error("Forgot password error:", err);
@@ -324,7 +324,7 @@ export default function SignIn() {
           <form className="auth-form-view" onSubmit={handleVerifySignInOtp}>
             <div className="signin-otp-mail-mark" aria-hidden="true">✉</div>
             <label className="otp-entry-label" style={styles.label}>Your six-digit code</label>
-            <OtpCodeInput value={signInOtp} onChange={setSignInOtp} disabled={loading} autoFocus label="Sign-in code" />
+            <OtpCodeInput value={signInOtp} onChange={setSignInOtp} disabled={loading} label="Sign-in code" />
             <p className="signin-otp-note">The code is valid for 5 minutes. Never share it with anyone.</p>
             <button type="submit" style={styles.primaryButton} disabled={loading || signInOtp.length !== 6}>
               {loading ? "Verifying code..." : "Verify & Sign In"}
@@ -376,7 +376,7 @@ export default function SignIn() {
         {view === "reset" && (
           <form className="auth-form-view" onSubmit={handleConfirmReset}>
             <label style={styles.label}>6-Digit Reset Code</label>
-            <OtpCodeInput value={resetCode} onChange={setResetCode} disabled={loading} autoFocus label="Password reset code" />
+            <OtpCodeInput value={resetCode} onChange={setResetCode} disabled={loading} label="Password reset code" />
 
             <label style={styles.label}>New Password</label>
             <input

@@ -267,7 +267,7 @@ export default function SignUp() {
           // --- STEP 2 OTP FORM ---
           <form className="auth-form-view" onSubmit={handleVerifyOtpSubmit}>
             <label className="otp-entry-label" style={styles.label}>Enter email code</label>
-            <OtpCodeInput value={otp} onChange={setOtp} disabled={loading} autoFocus label="Email verification code" />
+            <OtpCodeInput value={otp} onChange={setOtp} disabled={loading} label="Email verification code" />
 
             <button
               type="submit"
