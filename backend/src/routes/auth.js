@@ -65,14 +65,39 @@ function createToken(user) {
 // ========================================
 
 async function sendOTPEmail(email, otp, purpose = "signup") {
-  const provider = (process.env.EMAIL_PROVIDER || (process.env.SMTP_HOST ? "smtp" : "resend")).toLowerCase();
+  const configuredProvider = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
+  const provider = configuredProvider ||
+    (process.env.RESEND_API_KEY ? "resend" : process.env.SMTP_HOST ? "smtp" : "resend");
   const isReset = purpose === "reset";
   const subject = isReset
-    ? "GoTrip Password Reset Code"
-    : "GoTrip Email Verification";
+    ? "Reset your GoTrip password"
+    : "Verify your email for GoTrip";
+  const heading = isReset ? "Reset your password" : "Verify your email";
+  const intro = isReset
+    ? "Use this one-time code to reset your GoTrip password."
+    : "Enter this one-time code to finish creating your GoTrip account.";
+  const expiry = isReset ? "10 minutes" : "5 minutes";
   const text = isReset
-    ? `Your GoTrip password reset code is ${otp}. It expires in 10 minutes.`
-    : `Your GoTrip verification code is ${otp}. It expires in 5 minutes.`;
+    ? `Reset your GoTrip password\n\nYour one-time code is: ${otp}\n\nThis code expires in ${expiry}. If you didn't request a password reset, you can ignore this email.`
+    : `Verify your email for GoTrip\n\nYour one-time code is: ${otp}\n\nThis code expires in ${expiry}. If you didn't create a GoTrip account, you can ignore this email.`;
+  const html = `
+    <div style="margin:0;background:#f3f6f4;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#17251f;">
+      <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #dfe8e2;border-radius:16px;overflow:hidden;">
+        <tr><td style="background:#145c43;padding:24px 32px;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:.2px;">GoTrip</td></tr>
+        <tr><td style="padding:32px;">
+          <p style="margin:0 0 10px;color:#23805b;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;">${isReset ? "Account security" : "Email verification"}</p>
+          <h1 style="margin:0 0 12px;font-size:25px;line-height:1.3;color:#17251f;">${heading}</h1>
+          <p style="margin:0 0 24px;color:#52645a;font-size:15px;line-height:1.6;">${intro}</p>
+          <div style="padding:20px 16px;background:#f2f7f3;border:1px solid #dce9df;border-radius:12px;text-align:center;">
+            <div style="color:#66766c;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Your one-time code</div>
+            <div style="margin-top:10px;color:#145c43;font-family:Arial,Helvetica,sans-serif;font-size:34px;font-weight:700;letter-spacing:9px;">${otp}</div>
+          </div>
+          <p style="margin:20px 0 0;color:#52645a;font-size:14px;line-height:1.6;">This code expires in <strong>${expiry}</strong>. For your security, never share it with anyone.</p>
+          <p style="margin:18px 0 0;color:#718078;font-size:13px;line-height:1.6;">If you didn’t ${isReset ? "request a password reset" : "create a GoTrip account"}, you can safely ignore this email.</p>
+        </td></tr>
+        <tr><td style="padding:18px 32px;border-top:1px solid #e7eee9;color:#7a8980;font-size:12px;line-height:1.5;">GoTrip · Travel made easier</td></tr>
+      </table>
+    </div>`;
 
   if (provider === "smtp") {
     const host = process.env.SMTP_HOST?.trim();
@@ -100,7 +125,7 @@ async function sendOTPEmail(email, otp, purpose = "signup") {
       ...(user ? { auth: { user, pass } } : {}),
     });
 
-    await transporter.sendMail({ from: sender, to: email, subject, text });
+    await transporter.sendMail({ from: sender, to: email, subject, text, html });
     console.log(`OTP email sent via SMTP (${purpose}).`);
     return;
   }
@@ -135,6 +160,7 @@ async function sendOTPEmail(email, otp, purpose = "signup") {
 
     subject,
     text,
+    html,
   });
 
   if (error) {
