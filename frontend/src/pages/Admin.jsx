@@ -381,7 +381,7 @@ export default function Admin() {
           </div>
         </section>
 
-        <section style={styles.adminSection}>
+        <section className="admin-bookings-panel" style={styles.adminSection}>
           <div style={styles.bookingControls}>
             <div style={styles.searchBoxContainer}>
               <span style={styles.searchIcon}>⌕</span>

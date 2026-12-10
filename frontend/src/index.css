@@ -2800,4 +2800,18 @@ html[data-theme="dark"] .admin-page.has-sidebar .admin-stats > div > div:last-ch
 html[data-theme="dark"] .admin-page.has-sidebar .admin-stats > div > div:last-child > strong {
   color: #b9e7c3 !important;
 }
+html[data-theme="dark"] .admin-page.has-sidebar section.admin-bookings-panel[style] {
+  color: #e3ebe4 !important;
+  background: #18231c !important;
+  border-color: #334438 !important;
+  box-shadow: 0 10px 28px rgba(0,0,0,.18) !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .admin-bookings-panel input {
+  color: #e7eee8 !important;
+  background: #111b15 !important;
+  border-color: #3a4b3d !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .admin-bookings-panel input::placeholder {
+  color: #9eafa1 !important;
+}
 @media (max-width:520px) { .dashboard-calendar-panel { width:min(340px,calc(100vw - 24px)); padding:14px; } .dashboard-calendar-grid { gap:3px; } .dashboard-calendar-day { border-radius:8px; } }
