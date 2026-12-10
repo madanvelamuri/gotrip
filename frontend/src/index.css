@@ -2485,4 +2485,48 @@ html[data-theme="dark"] .dashboard-trip-option[aria-pressed="true"] .dashboard-t
 html[data-theme="dark"] :is(.homePage,.dashboard-page,.explore-destinations-page,.bookings-page,.profile-page,.admin-page,.about-page,.auth-page) :is(h1,h2,h3,h4,h5,h6,strong,b) :not(button *) { color: #edf3ed !important; }
 html[data-theme="dark"] :is(.homePage,.dashboard-page,.explore-destinations-page,.bookings-page,.profile-page,.admin-page,.about-page,.auth-page) :is(p,label,small,td,th,li,dt,dd,span) :not(button *) { color: #c1cec3 !important; }
 html[data-theme="dark"] :is(.homePage,.dashboard-page,.explore-destinations-page,.bookings-page,.profile-page,.admin-page,.about-page,.auth-page) a:not(button a) { color: #a9dcb4 !important; }
+
+/* Sign-in method switch and accessible segmented email OTP field */
+.signin-method-switch { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; margin: -7px 0 22px; padding: 5px; background: #f0f4ef; border: 1px solid #e5ece5; border-radius: 12px; }
+.signin-method-switch button { min-height: 40px; padding: 9px 12px; color: #68796d; background: transparent; border: 0; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: color .18s ease,background .18s ease,box-shadow .18s ease,transform .18s ease; }
+.signin-method-switch button:hover:not(:disabled) { color: #175d42; }
+.signin-method-switch button.is-active { color: #175d42; background: #fff; box-shadow: 0 3px 10px rgba(28,69,44,.09); }
+.signin-method-switch button:disabled { cursor: wait; opacity: .65; }
+.auth-form-view { animation: auth-step-in .32s cubic-bezier(.2,.75,.25,1) both; }
+.signin-otp-note { margin: 12px 0 18px; color: #718078; font-size: 12px; line-height: 1.6; text-align: center; }
+.signin-otp-mail-mark { display: grid; width: 48px; height: 48px; margin: 0 auto 17px; place-items: center; color: #24734f; background: #edf6ee; border: 1px solid #dcebdc; border-radius: 15px; font-size: 22px; animation: otp-mail-float 2.8s ease-in-out infinite; }
+.signin-otp-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.signin-otp-actions button { padding: 4px 0 !important; font-size: 12px !important; }
+.otp-entry { position: relative; width: 100%; margin: 8px 0 10px; touch-action: manipulation; }
+.otp-entry-cells { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: clamp(7px,1.8vw,11px); }
+.otp-entry-cell { display: grid; min-width: 0; height: clamp(50px,8vw,62px); place-items: center; color: #193c2b; background: #f8faf8; border: 1px solid #dfe8e0; border-radius: 11px; font-size: clamp(20px,5vw,25px); font-variant-numeric: tabular-nums; font-weight: 750; transition: background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
+.otp-entry-cell.is-filled { color: #165d41; background: #f0f7f1; border-color: #b8d5bd; animation: otp-digit-pop .18s ease both; }
+.otp-entry-cell.is-current { border-color: #438961; box-shadow: 0 0 0 3px rgba(55,125,77,.11); }
+.otp-entry:focus-within .otp-entry-cell.is-current { border-color: #26774e; box-shadow: 0 0 0 4px rgba(55,125,77,.16); }
+.otp-entry-native { position: absolute !important; z-index: 2; inset: 0; width: 100% !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; color: transparent !important; font-size: 16px !important; caret-color: transparent !important; background: transparent !important; border: 0 !important; border-radius: 11px !important; box-shadow: none !important; opacity: .015 !important; cursor: text; }
+.otp-entry-native:focus { outline: 0 !important; box-shadow: none !important; }
+.otp-entry-sr-hint { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@keyframes auth-step-in { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes otp-digit-pop { from { transform: scale(.9); } to { transform: scale(1); } }
+@keyframes otp-mail-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (max-width: 520px) {
+  .auth-page { padding-right: 12px !important; padding-left: 12px !important; }
+  .auth-back-home { top: 14px; left: 14px; }
+  .auth-card { padding: 24px 19px !important; }
+  .otp-entry-cells { gap: 6px; }
+  .otp-entry-cell { height: 52px; border-radius: 9px; }
+  .signin-otp-actions { align-items: flex-start; }
+}
+html[data-theme="dark"] .signin-method-switch { background: #17231a; border-color: #34473a; }
+html[data-theme="dark"] .signin-method-switch button { color: #b7c8ba; }
+html[data-theme="dark"] .signin-method-switch button.is-active { color: #dcf0df; background: #263b2b; box-shadow: 0 3px 10px rgba(0,0,0,.2); }
+html[data-theme="dark"] .otp-entry-cell { color: #e4f0e5; background: #142018; border-color: #3a4b3d; }
+html[data-theme="dark"] .otp-entry-cell.is-filled { color: #d9f2dc; background: #1b3323; border-color: #426c4b; }
+html[data-theme="dark"] .otp-entry-cell.is-current { border-color: #80b98c; }
+html[data-theme="dark"] .signin-otp-mail-mark { color: #c8ebce; background: #1d3424; border-color: #36553e; }
+html[data-theme="dark"] .signin-otp-note { color: #b3c1b5; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-form-view,.otp-entry-cell.is-filled,.signin-otp-mail-mark { animation: none !important; }
+  .signin-method-switch button,.otp-entry-cell { transition: none !important; }
+}
 @media (max-width: 760px) { .theme-mode-toggle { top: calc(env(safe-area-inset-top,0px) + 9px); right: 12px; min-height: 38px; padding: 0 11px; } }

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { CarFront } from "lucide-react";
 import AuthScenicPanel from "../components/AuthScenicPanel";
+import OtpCodeInput from "../components/OtpCodeInput";
 
 export default function SignUp() {
   const navigate = useNavigate();
@@ -194,7 +195,7 @@ export default function SignUp() {
         {/* CONDITIONAL VIEWS */}
         {!isOtpStep ? (
           // --- STEP 1 FORM ---
-          <form onSubmit={handleRegisterSubmit}>
+          <form className="auth-form-view" onSubmit={handleRegisterSubmit}>
             <label style={styles.label}>Full Name</label>
             <input
               style={styles.input}
@@ -264,22 +265,9 @@ export default function SignUp() {
           </form>
         ) : (
           // --- STEP 2 OTP FORM ---
-          <form onSubmit={handleVerifyOtpSubmit}>
-            <label style={styles.label}>Enter Email OTP</label>
-            <input
-              className="auth-otp-input"
-              style={styles.input}
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              placeholder="Enter 6-digit OTP code"
-              value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              disabled={loading}
-              maxLength="6"
-              aria-label="Six-digit email verification code"
-            />
+          <form className="auth-form-view" onSubmit={handleVerifyOtpSubmit}>
+            <label className="otp-entry-label" style={styles.label}>Enter email code</label>
+            <OtpCodeInput value={otp} onChange={setOtp} disabled={loading} autoFocus label="Email verification code" />
 
             <button
               type="submit"

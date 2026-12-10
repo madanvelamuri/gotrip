@@ -1,15 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { CarFront } from "lucide-react";
 import AuthScenicPanel from "../components/AuthScenicPanel";
+import OtpCodeInput from "../components/OtpCodeInput";
 
 export default function SignIn() {
   const navigate = useNavigate();
 
-  const [view, setView] = useState("signin"); // "signin" | "forgot" | "reset"
+  const [view, setView] = useState("signin"); // signin | signin-otp | forgot | reset
+  const [signInMethod, setSignInMethod] = useState("password");
   const [loginInput, setLoginInput] = useState("");
   const [password, setPassword] = useState("");
+  const [signInOtp, setSignInOtp] = useState("");
+  const [resendSeconds, setResendSeconds] = useState(0);
 
   // Forgot Password States
   const [resetEmail, setResetEmail] = useState("");
@@ -19,6 +23,34 @@ export default function SignIn() {
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (resendSeconds <= 0) return undefined;
+    const timer = window.setTimeout(() => setResendSeconds((seconds) => Math.max(0, seconds - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendSeconds]);
+
+  const completeSignIn = (response) => {
+    const token = response.data.token;
+    const loggedInUser = response.data.user;
+
+    if (!token || !loggedInUser) {
+      throw new Error("Invalid response from server.");
+    }
+
+    const normalizedUser = {
+      id: loggedInUser.id,
+      name: loggedInUser.name || "",
+      email: loggedInUser.email || "",
+      mobile: loggedInUser.mobile || "",
+      role: (loggedInUser.role || "customer").toLowerCase(),
+    };
+
+    localStorage.setItem("token", token);
+    localStorage.setItem("user", JSON.stringify(normalizedUser));
+    setSuccessMsg("Sign in successful! Redirecting...");
+    setTimeout(() => navigate("/dashboard"), 900);
+  };
 
   // Sign In Handler
   const handleSignIn = async (e) => {
@@ -39,30 +71,63 @@ export default function SignIn() {
         password: password,
       });
 
-      const token = response.data.token;
-      const loggedInUser = response.data.user;
-
-      if (!token || !loggedInUser) {
-        throw new Error("Invalid response from server.");
-      }
-
-      const normalizedUser = {
-        id: loggedInUser.id,
-        name: loggedInUser.name || "",
-        email: loggedInUser.email || "",
-        mobile: loggedInUser.mobile || "",
-        role: (loggedInUser.role || "customer").toLowerCase(),
-      };
-
-      localStorage.setItem("token", token);
-      localStorage.setItem("user", JSON.stringify(normalizedUser));
-
-      setSuccessMsg("Sign in successful! Redirecting...");
-      setTimeout(() => navigate("/dashboard"), 1000);
+      completeSignIn(response);
 
     } catch (err) {
       console.error("Sign-in error:", err);
       setError(err.response?.data?.message || "Invalid credentials. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const requestSignInOtp = async (event) => {
+    event?.preventDefault();
+    setError("");
+    setSuccessMsg("");
+    const email = loginInput.trim().toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Enter the email address linked to your GoTrip account.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await API.post("/auth/signin-send-otp", { email });
+      setLoginInput(email);
+      setSignInOtp("");
+      setResendSeconds(response.data.resendAfterSeconds || 30);
+      setSuccessMsg(response.data.message || "If an account exists, a sign-in code has been sent.");
+      setView("signin-otp");
+    } catch (err) {
+      const retryAfter = err.response?.data?.retryAfterSeconds;
+      if (retryAfter) setResendSeconds(retryAfter);
+      setError(err.response?.data?.message || "Could not send a sign-in code. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifySignInOtp = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSuccessMsg("");
+
+    if (!/^\d{6}$/.test(signInOtp)) {
+      setError("Enter the complete six-digit code from your email.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await API.post("/auth/signin-verify-otp", {
+        email: loginInput.trim().toLowerCase(),
+        otp: signInOtp,
+      });
+      completeSignIn(response);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not verify the code. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -146,12 +211,16 @@ export default function SignIn() {
             <span className="auth-brand-mark"><CarFront size={20} /></span>Go<span style={styles.logoSpan}>Trip</span>
           </div>
           <h1 style={styles.h1}>
-            {view === "signin" && "Welcome Back"}
+            {view === "signin" && signInMethod === "password" && "Welcome Back"}
+            {view === "signin" && signInMethod === "otp" && "Sign in with email code"}
+            {view === "signin-otp" && "Check your inbox"}
             {view === "forgot" && "Reset Password"}
             {view === "reset" && "Enter New Password"}
           </h1>
           <p style={styles.p}>
-            {view === "signin" && "Sign in securely with your email/mobile and password"}
+            {view === "signin" && signInMethod === "password" && "Sign in securely with your email/mobile and password"}
+            {view === "signin" && signInMethod === "otp" && "Get a secure one-time code sent to your account email"}
+            {view === "signin-otp" && <>Enter the six-digit code sent to <strong>{loginInput}</strong></>}
             {view === "forgot" && "Enter your email to receive a password reset code"}
             {view === "reset" && `Enter the code sent to ${resetEmail}`}
           </p>
@@ -161,9 +230,30 @@ export default function SignIn() {
         {error && <div style={styles.error}>{error}</div>}
         {successMsg && <div style={styles.success}>{successMsg}</div>}
 
-        {/* VIEW 1: SIGN IN FORM */}
         {view === "signin" && (
-          <form onSubmit={handleSignIn}>
+          <div className="signin-method-switch" role="tablist" aria-label="Choose sign-in method">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={signInMethod === "password"}
+              className={signInMethod === "password" ? "is-active" : ""}
+              onClick={() => { setSignInMethod("password"); setError(""); setSuccessMsg(""); }}
+              disabled={loading}
+            >Password</button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={signInMethod === "otp"}
+              className={signInMethod === "otp" ? "is-active" : ""}
+              onClick={() => { setSignInMethod("otp"); setError(""); setSuccessMsg(""); }}
+              disabled={loading}
+            >Email code</button>
+          </div>
+        )}
+
+        {/* PASSWORD SIGN-IN FORM */}
+        {view === "signin" && signInMethod === "password" && (
+          <form className="auth-form-view" onSubmit={handleSignIn}>
             <label style={styles.label}>Email Address or Mobile Number</label>
             <input
               style={styles.input}
@@ -205,9 +295,54 @@ export default function SignIn() {
           </form>
         )}
 
+        {/* REQUEST EMAIL SIGN-IN CODE */}
+        {view === "signin" && signInMethod === "otp" && (
+          <form className="auth-form-view" onSubmit={requestSignInOtp}>
+            <label style={styles.label} htmlFor="signin-email">Email address</label>
+            <input
+              id="signin-email"
+              style={styles.input}
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder="name@example.com"
+              value={loginInput}
+              onChange={(e) => setLoginInput(e.target.value)}
+              disabled={loading}
+              autoFocus
+              required
+            />
+            <button type="submit" style={styles.primaryButton} disabled={loading}>
+              {loading ? "Sending secure code..." : "Email me a sign-in code"}
+            </button>
+            <p className="signin-otp-note">No password needed. The code expires in 5 minutes.</p>
+          </form>
+        )}
+
+        {/* VERIFY EMAIL SIGN-IN CODE */}
+        {view === "signin-otp" && (
+          <form className="auth-form-view" onSubmit={handleVerifySignInOtp}>
+            <div className="signin-otp-mail-mark" aria-hidden="true">✉</div>
+            <label className="otp-entry-label" style={styles.label}>Your six-digit code</label>
+            <OtpCodeInput value={signInOtp} onChange={setSignInOtp} disabled={loading} autoFocus label="Sign-in code" />
+            <p className="signin-otp-note">The code is valid for 5 minutes. Never share it with anyone.</p>
+            <button type="submit" style={styles.primaryButton} disabled={loading || signInOtp.length !== 6}>
+              {loading ? "Verifying code..." : "Verify & Sign In"}
+            </button>
+            <div className="signin-otp-actions">
+              <button type="button" style={styles.textButton} onClick={requestSignInOtp} disabled={loading || resendSeconds > 0}>
+                {resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : "Resend code"}
+              </button>
+              <button type="button" style={styles.textButton} onClick={() => { setView("signin"); setSignInMethod("otp"); setSignInOtp(""); setError(""); setSuccessMsg(""); }} disabled={loading}>
+                Change email
+              </button>
+            </div>
+          </form>
+        )}
+
         {/* VIEW 2: FORGOT PASSWORD REQUEST FORM */}
         {view === "forgot" && (
-          <form onSubmit={handleRequestReset}>
+          <form className="auth-form-view" onSubmit={handleRequestReset}>
             <label style={styles.label}>Registered Email Address</label>
             <input
               style={styles.input}
@@ -239,18 +374,9 @@ export default function SignIn() {
 
         {/* VIEW 3: CONFIRM RESET & NEW PASSWORD FORM */}
         {view === "reset" && (
-          <form onSubmit={handleConfirmReset}>
+          <form className="auth-form-view" onSubmit={handleConfirmReset}>
             <label style={styles.label}>6-Digit Reset Code</label>
-            <input
-              style={{ ...styles.input, textAlign: "center", letterSpacing: "4px", fontWeight: "700" }}
-              type="text"
-              maxLength="6"
-              placeholder="123456"
-              value={resetCode}
-              onChange={(e) => setResetCode(e.target.value)}
-              disabled={loading}
-              autoFocus
-            />
+            <OtpCodeInput value={resetCode} onChange={setResetCode} disabled={loading} autoFocus label="Password reset code" />
 
             <label style={styles.label}>New Password</label>
             <input
