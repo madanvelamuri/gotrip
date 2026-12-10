@@ -457,10 +457,10 @@ export default function Admin() {
                           </strong>
                         </td>
                         <td style={styles.td}>
-                          <span style={styles.vehicleBadge}>🚕 {booking.vehicle_type}</span>
+                          <span className="vehicleBadge" style={styles.vehicleBadge}>🚕 {booking.vehicle_type}</span>
                         </td>
                         <td style={styles.td}>
-                          <strong style={styles.fareText}>{formatMoney(booking.total_fare)}</strong>
+                          <strong className="fareText" style={styles.fareText}>{formatMoney(booking.total_fare)}</strong>
                         </td>
                         <td style={styles.td}>
                           <select
@@ -478,6 +478,7 @@ export default function Admin() {
                         <td style={styles.td}>
                           <button
                             type="button"
+                            className="viewButton"
                             style={styles.viewButton}
                             onClick={() => setSelectedBooking(booking)}
                           >
@@ -785,6 +786,7 @@ export default function Admin() {
                           <td style={styles.td}>
                             <button
                               type="button"
+                              className="viewButton"
                               style={styles.viewButton}
                               onClick={() => {
                                 setSelectedTicket(ticket);
@@ -1102,7 +1104,7 @@ export default function Admin() {
                         {effectiveRefundStatus === "pending" ? (
                           <>
                             <p style={{ margin: "6px 0 10px", fontSize: "12px", color: "#7c2d12" }}>Transfer the refund to the customer’s original UPI payment first. Then mark it processed to email the customer.</p>
-                            <button type="button" style={styles.viewButton} onClick={() => updateRefundStatus(selectedBooking.id)}>Mark refund processed</button>
+                            <button type="button" className="viewButton" style={styles.viewButton} onClick={() => updateRefundStatus(selectedBooking.id)}>Mark refund processed</button>
                           </>
                         ) : (
                           <small style={{ display: "block", marginTop: "4px", color: "#166534" }}>The customer was notified that the refund was processed.</small>

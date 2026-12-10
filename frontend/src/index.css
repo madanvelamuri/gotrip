@@ -2720,4 +2720,46 @@ html[data-theme="dark"] .dashboard-calendar-footer { border-color:#344438; }
 html[data-theme="dark"] .dashboard-calendar-footer button { color:#c2d3c4; }
 html[data-theme="dark"] .dashboard-calendar-footer button:hover { color:#eff9f0; background:#263c2c; }
 html[data-theme="dark"] .dashboard-calendar-footer .dashboard-calendar-today { color:#fff; background:#28734f; }
+
+/* Keep Admin booking controls readable against the dark dashboard surfaces. */
+html[data-theme="dark"] .admin-page.has-sidebar .vehicleBadge {
+  color: #e5eee6 !important;
+  background: #26392d !important;
+  border: 1px solid #405846 !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .fareText {
+  color: #9be0ac !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .status-select {
+  color: #eef6ef !important;
+  background-color: #223127 !important;
+  border: 1px solid #536b58 !important;
+  color-scheme: dark;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .status-select.pending {
+  color: #ffe5a3 !important;
+  background-color: #423819 !important;
+  border-color: #78652b !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .status-select.confirmed,
+html[data-theme="dark"] .admin-page.has-sidebar .status-select.completed {
+  color: #baf2c6 !important;
+  background-color: #183c28 !important;
+  border-color: #34734b !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .status-select.cancelled {
+  color: #ffd0d0 !important;
+  background-color: #472527 !important;
+  border-color: #874448 !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .viewButton {
+  color: #e0f3e4 !important;
+  background: #263f2e !important;
+  border: 1px solid #46654c !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .viewButton:hover {
+  color: #ffffff !important;
+  background: #31573b !important;
+  border-color: #5d8a64 !important;
+}
 @media (max-width:520px) { .dashboard-calendar-panel { width:min(340px,calc(100vw - 24px)); padding:14px; } .dashboard-calendar-grid { gap:3px; } .dashboard-calendar-day { border-radius:8px; } }
