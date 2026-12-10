@@ -3,7 +3,7 @@ import { renderNoticeEmail, sendEmailSafely } from "./emailService.js";
 
 let lifecycleRun;
 
-/** Moves trips forward once their travel date has ended in India. */
+/** Cancels unconfirmed pickups after their scheduled time and completes confirmed trips after their travel date. */
 export function processExpiredBookings() {
   if (lifecycleRun) return lifecycleRun;
   lifecycleRun = processExpiredBookingsOnce().finally(() => { lifecycleRun = null; });
@@ -20,8 +20,15 @@ async function processExpiredBookingsOnce() {
         UPDATE bookings b
         SET status = CASE WHEN b.status = 'pending' THEN 'cancelled' ELSE 'completed' END
         WHERE b.travel_date IS NOT NULL
-          AND b.travel_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
           AND b.status IN ('pending', 'confirmed')
+          AND (
+            (b.status = 'pending' AND
+              (b.travel_date + COALESCE(b.travel_time, TIME '23:59:59')) <
+              (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'))
+            OR
+            (b.status = 'confirmed' AND
+              b.travel_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date))
+          )
         RETURNING b.*
       )
       SELECT t.*, u.name AS customer_name, u.email,
@@ -39,20 +46,39 @@ async function processExpiredBookingsOnce() {
     `);
     changed = result.rows;
 
+    let refundTrackingAvailable = true;
     for (const booking of changed) {
       const wasPending = booking.status === "cancelled";
-      const refundQueued = wasPending && booking.payment_id && ["pending", "verified"].includes(booking.payment_status);
+      let refundQueued = wasPending && booking.payment_id && ["pending", "verified"].includes(booking.payment_status);
       if (refundQueued) {
-        await client.query(`
-          UPDATE payment_verifications
-          SET refund_status = 'pending',
-              refund_amount = amount,
-              refund_requested_at = COALESCE(refund_requested_at, CURRENT_TIMESTAMP)
-          WHERE id = $1 AND refund_status <> 'processed'
-        `, [booking.payment_id]);
+        if (!refundTrackingAvailable) {
+          refundQueued = false;
+        } else {
+          await client.query("SAVEPOINT refund_tracking");
+          try {
+            await client.query(`
+              UPDATE payment_verifications
+              SET refund_status = 'pending',
+                  refund_amount = amount,
+                  refund_requested_at = COALESCE(refund_requested_at, CURRENT_TIMESTAMP)
+              WHERE id = $1 AND refund_status <> 'processed'
+            `, [booking.payment_id]);
+            await client.query("RELEASE SAVEPOINT refund_tracking");
+          } catch (error) {
+            await client.query("ROLLBACK TO SAVEPOINT refund_tracking");
+            await client.query("RELEASE SAVEPOINT refund_tracking");
+            if (error.code === "42703" && /refund_status|refund_amount|refund_requested_at/i.test(error.message || "")) {
+              refundTrackingAvailable = false;
+              refundQueued = false;
+              console.error("Refund tracking migration is missing; booking status was updated without queuing its refund.");
+            } else {
+              throw error;
+            }
+          }
+        }
       }
       const message = wasPending
-        ? `GoTrip cancelled booking ${booking.booking_reference} because its travel date passed without confirmation.${refundQueued ? ` A full refund of ₹${Number(booking.payment_amount).toLocaleString("en-IN")} is queued for processing.` : " If a payment was deducted, please contact GoTrip support so we can check it."}`
+        ? `GoTrip cancelled booking ${booking.booking_reference} because its pickup time passed without confirmation.${refundQueued ? ` A full refund of ₹${Number(booking.payment_amount).toLocaleString("en-IN")} is queued for processing.` : " If a payment was deducted, please contact GoTrip support so we can check it."}`
         : `Your trip ${booking.booking_reference} is marked completed. Thank you for travelling with GoTrip.`;
       await client.query(`
         INSERT INTO notifications (user_id, title, message, is_read, created_at)
@@ -78,7 +104,7 @@ async function processExpiredBookingsOnce() {
       ...(booking.refund_queued ? [{ label: "Full refund", value: `₹${Number(booking.payment_amount).toLocaleString("en-IN")} · pending UPI transfer` }] : []),
     ];
     const intro = wasPending
-      ? `Hi ${booking.customer_name || "traveller"}, we’re sorry, but we couldn’t confirm your GoTrip booking before its travel date, so we cancelled it automatically.`
+      ? `Hi ${booking.customer_name || "traveller"}, we’re sorry, but we couldn’t confirm your GoTrip booking before its scheduled pickup time, so we cancelled it automatically.`
       : `Hi ${booking.customer_name || "traveller"}, your scheduled travel date has passed and your GoTrip trip is now marked completed. Thank you for travelling with us.`;
     const note = wasPending
       ? (booking.refund_queued
