@@ -403,8 +403,12 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
     console.error("Detail:", error.detail);
     console.error("=================================");
 
+    const missingPickupTimeColumn = error.code === "42703" && /travel_time/i.test(error.message || "");
+
     return res.status(500).json({
-      message: "Unable to submit booking and payment details.",
+      message: missingPickupTimeColumn
+        ? "Booking schedules are temporarily unavailable while the database update is applied. Please try again shortly."
+        : "Unable to submit booking and payment details.",
       error: process.env.NODE_ENV === "development"
         ? error.message
         : undefined,
