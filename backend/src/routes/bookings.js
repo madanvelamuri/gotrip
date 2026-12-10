@@ -303,6 +303,11 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
       return res.status(401).json({ message: "Please sign in to cancel this booking." });
     }
 
+    const cancellationReason = String(req.body?.reason || "").trim();
+    if (cancellationReason.length < 5 || cancellationReason.length > 500) {
+      return res.status(400).json({ message: "Please enter a cancellation reason between 5 and 500 characters." });
+    }
+
     client = await pool.connect();
     await client.query("BEGIN");
 
@@ -331,7 +336,7 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
     await client.query(
       `INSERT INTO notifications (user_id, title, message, is_read, created_at)
        VALUES ($1, $2, $3, FALSE, CURRENT_TIMESTAMP)`,
-      [req.user.id, "Booking cancelled", `Your booking ${booking.booking_reference} has been cancelled at your request.`]
+      [req.user.id, "Booking cancelled", `Your booking ${booking.booking_reference} has been cancelled at your request. Reason: ${cancellationReason}`]
     );
 
     const userResult = await client.query("SELECT email, name FROM users WHERE id = $1", [req.user.id]);
@@ -343,6 +348,7 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
       { label: "Booking reference", value: booking.booking_reference },
       { label: "Route", value: `${booking.from_location} → ${booking.to_location}` },
       { label: "Booking status", value: "Cancelled" },
+      { label: "Cancellation reason", value: cancellationReason },
     ];
     const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
     if (customer?.email) {

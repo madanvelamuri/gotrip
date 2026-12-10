@@ -14,6 +14,9 @@ export default function Bookings() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [cancellingBookingId, setCancellingBookingId] = useState(null);
   const [cancelFeedback, setCancelFeedback] = useState({ id: null, type: "", text: "" });
+  const [cancellationTarget, setCancellationTarget] = useState(null);
+  const [cancellationReason, setCancellationReason] = useState("");
+  const [cancellationError, setCancellationError] = useState("");
 
   // Selected Booking for Pop-up Inspection Modal
   const [selectedBooking, setSelectedBooking] = useState(null);
@@ -21,6 +24,15 @@ export default function Bookings() {
   useEffect(() => {
     loadBookings();
   }, []);
+
+  useEffect(() => {
+    if (!cancellationTarget) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") closeCancellationDialog();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [cancellationTarget, cancellingBookingId]);
 
   const loadBookings = async () => {
     try {
@@ -42,28 +54,44 @@ export default function Bookings() {
     }
   };
 
-  async function cancelBooking(booking) {
-    const confirmed = window.confirm(
-      `Cancel booking ${booking.booking_reference}? Customer-cancelled trips are not eligible for an advance refund under the current booking policy.`
-    );
-    if (!confirmed) return;
+  function openCancellationDialog(booking) {
+    setSelectedBooking(null);
+    setCancellationTarget(booking);
+    setCancellationReason("");
+    setCancellationError("");
+  }
 
+  function closeCancellationDialog() {
+    if (cancellingBookingId) return;
+    setCancellationTarget(null);
+    setCancellationReason("");
+    setCancellationError("");
+  }
+
+  async function submitCancellation(event) {
+    event.preventDefault();
+    if (!cancellationTarget) return;
+    const reason = cancellationReason.trim();
+    if (reason.length < 5) {
+      setCancellationError("Please enter at least 5 characters so our team understands why you’re cancelling.");
+      return;
+    }
+
+    const booking = cancellationTarget;
     setCancellingBookingId(booking.id);
+    setCancellationError("");
     setCancelFeedback({ id: booking.id, type: "", text: "" });
     try {
-      const response = await API.patch(`/bookings/${booking.id}/cancel`);
+      const response = await API.patch(`/bookings/${booking.id}/cancel`, { reason });
       const updatedBooking = response.data?.booking;
       if (updatedBooking) {
         setBookings((current) => current.map((item) => item.id === booking.id ? updatedBooking : item));
-        setSelectedBooking((current) => current?.id === booking.id ? updatedBooking : current);
       }
       setCancelFeedback({ id: booking.id, type: "success", text: "Booking cancelled. We’ll send a confirmation email." });
+      setCancellationTarget(null);
+      setCancellationReason("");
     } catch (requestError) {
-      setCancelFeedback({
-        id: booking.id,
-        type: "error",
-        text: requestError.response?.data?.message || "We couldn’t cancel this booking. Please try again.",
-      });
+      setCancellationError(requestError.response?.data?.message || "We couldn’t cancel this booking. Please try again.");
     } finally {
       setCancellingBookingId(null);
     }
@@ -399,7 +427,7 @@ export default function Bookings() {
                         className="booking-cancel-button"
                         style={styles.cancelButton}
                         disabled={cancellingBookingId === booking.id}
-                        onClick={() => cancelBooking(booking)}
+                        onClick={() => openCancellationDialog(booking)}
                       >
                         {cancellingBookingId === booking.id ? "Cancelling…" : "Cancel booking"}
                       </button>
@@ -428,6 +456,73 @@ export default function Bookings() {
             );
           })}
       </section>
+
+      {cancellationTarget && (
+        <div
+          className="booking-cancellation-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeCancellationDialog();
+          }}
+        >
+          <section
+            className="booking-cancellation-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-cancellation-title"
+            aria-describedby="booking-cancellation-policy"
+          >
+            <header className="booking-cancellation-header">
+              <div className="booking-cancellation-icon" aria-hidden="true">↶</div>
+              <div>
+                <span className="booking-cancellation-eyebrow">BOOKING SUPPORT</span>
+                <h2 id="booking-cancellation-title">Cancel this booking?</h2>
+                <p>{cancellationTarget.booking_reference}</p>
+              </div>
+              <button type="button" className="booking-cancellation-close" aria-label="Close cancellation dialog" onClick={closeCancellationDialog} disabled={Boolean(cancellingBookingId)}>×</button>
+            </header>
+
+            <form onSubmit={submitCancellation}>
+              <div className="booking-cancellation-body">
+                <div className="booking-cancellation-route">
+                  <span>YOUR TRIP</span>
+                  <strong>{cancellationTarget.from_location}</strong>
+                  <span className="booking-cancellation-arrow" aria-hidden="true">→</span>
+                  <strong>{cancellationTarget.to_location}</strong>
+                </div>
+                <label htmlFor="booking-cancellation-reason">Why are you cancelling?</label>
+                <textarea
+                  id="booking-cancellation-reason"
+                  value={cancellationReason}
+                  onChange={(event) => setCancellationReason(event.target.value.slice(0, 500))}
+                  placeholder="Please share a short reason…"
+                  rows={4}
+                  minLength={5}
+                  maxLength={500}
+                  required
+                  autoFocus
+                  disabled={Boolean(cancellingBookingId)}
+                />
+                <div className="booking-cancellation-field-meta">
+                  <span>{cancellationReason.trim().length < 5 ? "At least 5 characters" : "Thank you for letting us know"}</span>
+                  <span>{cancellationReason.length}/500</span>
+                </div>
+                <div className="booking-cancellation-policy" id="booking-cancellation-policy">
+                  <span aria-hidden="true">ⓘ</span>
+                  <p>Customer-cancelled trips are not eligible for an advance refund under the current booking policy.</p>
+                </div>
+                {cancellationError && <p className="booking-cancellation-error" role="alert">{cancellationError}</p>}
+              </div>
+              <footer className="booking-cancellation-footer">
+                <button type="button" className="booking-cancellation-keep" onClick={closeCancellationDialog} disabled={Boolean(cancellingBookingId)}>Keep booking</button>
+                <button type="submit" className="booking-cancellation-submit" disabled={Boolean(cancellingBookingId) || cancellationReason.trim().length < 5}>
+                  {cancellingBookingId ? <><span className="booking-cancellation-spinner" /> Cancelling…</> : "Confirm cancellation"}
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
 
       {/* =========================================
           MODAL: BOOKING INSPECTION POP-UP
@@ -511,7 +606,7 @@ export default function Bookings() {
                   className="booking-cancel-button"
                   style={styles.cancelButton}
                   disabled={cancellingBookingId === selectedBooking.id}
-                  onClick={() => cancelBooking(selectedBooking)}
+                  onClick={() => openCancellationDialog(selectedBooking)}
                 >
                   {cancellingBookingId === selectedBooking.id ? "Cancelling…" : "Cancel booking"}
                 </button>
