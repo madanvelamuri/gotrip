@@ -167,6 +167,12 @@ export default function Bookings() {
     }).format(Number(amount || 0));
   };
 
+  const getBookingStatus = (booking) => String(booking.status || "pending").toLowerCase();
+  const confirmedBookings = bookings.filter((booking) => getBookingStatus(booking) === "confirmed");
+  const cancelledBookings = bookings.filter((booking) => ["cancelled", "canceled"].includes(getBookingStatus(booking)));
+  const confirmedAmount = confirmedBookings.reduce((total, booking) => total + Number(booking.total_fare || 0), 0);
+  const cancelledAmount = cancelledBookings.reduce((total, booking) => total + Number(booking.total_fare || 0), 0);
+
   const getVehicleIcon = (vehicle) => {
     const type = (vehicle || "").toLowerCase();
 
@@ -215,46 +221,39 @@ export default function Bookings() {
         <div style={styles.summaryCard}>
           <span style={styles.summaryIcon}>⏳</span>
           <div>
-            <strong style={styles.summaryStrong}>
-              {
-                bookings.filter(
-                  (b) =>
-                    (b.status || "pending").toLowerCase() === "pending"
-                ).length
-              }
-            </strong>
+            <strong style={styles.summaryStrong}>{bookings.filter((booking) => getBookingStatus(booking) === "pending").length}</strong>
             <span style={styles.summarySpan}>Pending Review</span>
+          </div>
+        </div>
+
+        <div style={styles.summaryCard}>
+          <span style={styles.summaryIcon}>✅</span>
+          <div>
+            <strong style={styles.summaryStrong}>{confirmedBookings.length}</strong>
+            <span style={styles.summarySpan}>Confirmed Bookings</span>
+          </div>
+        </div>
+
+        <div style={styles.summaryCard}>
+          <span style={styles.summaryIcon}>✖️</span>
+          <div>
+            <strong style={styles.summaryStrong}>{cancelledBookings.length}</strong>
+            <span style={styles.summarySpan}>Cancelled Bookings</span>
           </div>
         </div>
 
         <div style={styles.summaryCard}>
           <span style={styles.summaryIcon}>💳</span>
           <div>
-            <strong style={styles.summaryStrong}>
-              {formatCurrency(
-                bookings.reduce(
-                  (total, booking) =>
-                    total + Number(booking.total_fare || 0),
-                  0
-                )
-              )}
-            </strong>
-            <span style={styles.summarySpan}>Total Booked Value</span>
+            <strong style={styles.summaryStrong}>{formatCurrency(confirmedAmount)}</strong>
+            <span style={styles.summarySpan}>Confirmed Amount</span>
           </div>
         </div>
 
         <div style={styles.summaryCard}>
           <span style={styles.summaryIcon}>↩️</span>
           <div>
-            <strong style={styles.summaryStrong}>
-              {formatCurrency(
-                bookings.reduce((total, booking) =>
-                  (booking.status || "").toLowerCase() === "cancelled"
-                    ? total + Number(booking.total_fare || 0)
-                    : total,
-                0)
-              )}
-            </strong>
+            <strong style={styles.summaryStrong}>{formatCurrency(cancelledAmount)}</strong>
             <span style={styles.summarySpan}>Cancelled Amount</span>
           </div>
         </div>
@@ -705,37 +704,37 @@ const styles = {
   },
   bookingSummary: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-    gap: "20px",
-    marginBottom: "32px",
+    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+    gap: "12px",
+    marginBottom: "22px",
   },
   summaryCard: {
     background: "#ffffff",
-    padding: "24px",
-    borderRadius: "16px",
+    padding: "14px 16px",
+    borderRadius: "12px",
     border: "1px solid #e2e8f0",
     display: "flex",
     alignItems: "center",
-    gap: "18px",
+    gap: "12px",
     boxShadow: "0 10px 25px rgba(0, 0, 0, 0.03)",
   },
   summaryIcon: {
-    fontSize: "26px",
+    fontSize: "20px",
     backgroundColor: "#eff6ff",
-    padding: "14px",
-    borderRadius: "14px",
+    padding: "10px",
+    borderRadius: "10px",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
   },
   summaryStrong: {
     display: "block",
-    fontSize: "24px",
+    fontSize: "20px",
     fontWeight: "800",
     color: "#0f172a",
   },
   summarySpan: {
-    fontSize: "13px",
+    fontSize: "12px",
     color: "#64748b",
     fontWeight: "600",
   },

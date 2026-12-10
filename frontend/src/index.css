@@ -290,7 +290,7 @@ a {
 .bookings-heading h1 { color: #1a2d4b !important; font-size: clamp(28px,3vw,36px) !important; letter-spacing: -.9px !important; }
 .bookings-heading p { color: #73829a !important; }
 .bookings-summary,.bookings-filters,.bookings-list { max-width: 1200px; margin-right: auto; margin-left: auto; }
-.bookings-summary { grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 15px !important; margin-bottom: 22px !important; }
+.bookings-summary { grid-template-columns: repeat(3,minmax(0,1fr)) !important; gap: 15px !important; margin-bottom: 22px !important; }
 .bookings-summary > div { border-color: #e6ebf3 !important; border-radius: 16px !important; box-shadow: 0 8px 24px rgba(26,49,83,.045) !important; }
 .bookings-summary > div > span:first-child { color: #356bd0 !important; background: #edf3ff !important; }
 .bookings-filters { gap: 13px !important; margin-bottom: 21px !important; padding: 15px !important; border-color: #e6ebf3 !important; border-radius: 15px !important; box-shadow: 0 8px 24px rgba(26,49,83,.04) !important; }
@@ -316,7 +316,7 @@ a {
 .admin-heading { align-items: center !important; gap: 22px; }
 .admin-heading h1 { font-size: clamp(28px,3vw,38px) !important; }
 .admin-heading p { line-height: 1.65; }
-.admin-stats { grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 14px !important; }
+.admin-stats { grid-template-columns: repeat(3,minmax(0,1fr)) !important; gap: 14px !important; }
 .admin-stats > div { border: 1px solid #e5ebf3 !important; border-left-width: 3px !important; border-radius: 15px !important; box-shadow: 0 8px 24px rgba(26,49,83,.045) !important; }
 .admin-table-wrapper { border-color: #e5ebf3 !important; border-radius: 16px !important; box-shadow: 0 10px 28px rgba(26,49,83,.045); }
 .admin-page input,.admin-page select { border-radius: 9px !important; }
@@ -2768,5 +2768,36 @@ html[data-theme="dark"] .bookings-summary strong {
 }
 html[data-theme="dark"] .bookings-summary > div > div > span {
   color: #b3c2b5 !important;
+}
+.admin-page.has-sidebar .admin-stats {
+  gap: 10px !important;
+  margin-bottom: 16px !important;
+}
+.admin-page.has-sidebar .admin-stats > div {
+  min-height: 64px !important;
+  padding: 9px 12px !important;
+  gap: 10px !important;
+  border-radius: 11px !important;
+}
+.admin-page.has-sidebar .admin-stats > div > div:first-child {
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px !important;
+  border-radius: 9px !important;
+  font-size: 16px !important;
+}
+.admin-page.has-sidebar .admin-stats > div > div:last-child > strong {
+  font-size: 18px !important;
+  line-height: 1.15 !important;
+}
+.admin-page.has-sidebar .admin-stats > div > div:last-child > span {
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .admin-stats > div > div:last-child > span {
+  color: #b3c2b5 !important;
+}
+html[data-theme="dark"] .admin-page.has-sidebar .admin-stats > div > div:last-child > strong {
+  color: #b9e7c3 !important;
 }
 @media (max-width:520px) { .dashboard-calendar-panel { width:min(340px,calc(100vw - 24px)); padding:14px; } .dashboard-calendar-grid { gap:3px; } .dashboard-calendar-day { border-radius:8px; } }

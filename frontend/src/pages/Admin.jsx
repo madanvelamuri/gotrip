@@ -117,6 +117,12 @@ export default function Admin() {
   const confirmedBookings = bookings.filter((b) => String(b.status).toLowerCase() === "confirmed").length;
   const pendingBookings = bookings.filter((b) => String(b.status).toLowerCase() === "pending").length;
   const cancelledBookings = bookings.filter((b) => String(b.status).toLowerCase() === "cancelled").length;
+  const confirmedAmount = bookings
+    .filter((booking) => String(booking.status).toLowerCase() === "confirmed")
+    .reduce((total, booking) => total + Number(booking.total_fare || 0), 0);
+  const cancelledAmount = bookings
+    .filter((booking) => ["cancelled", "canceled"].includes(String(booking.status).toLowerCase()))
+    .reduce((total, booking) => total + Number(booking.total_fare || 0), 0);
 
   const filteredBookings = useMemo(() => {
     const searchText = search.toLowerCase().trim();
@@ -357,6 +363,20 @@ export default function Admin() {
             <div>
               <span style={styles.statLabel}>Cancelled</span>
               <strong style={styles.statValue}>{cancelledBookings}</strong>
+            </div>
+          </div>
+          <div style={{ ...styles.statCard, borderLeft: "4px solid #16845b" }}>
+            <div style={{ ...styles.statIconBox, backgroundColor: "#dcfce7", color: "#16845b" }}>₹</div>
+            <div>
+              <span style={styles.statLabel}>Confirmed Amount</span>
+              <strong style={styles.statValue}>{formatMoney(confirmedAmount)}</strong>
+            </div>
+          </div>
+          <div style={{ ...styles.statCard, borderLeft: "4px solid #dc2626" }}>
+            <div style={{ ...styles.statIconBox, backgroundColor: "#fee2e2", color: "#dc2626" }}>↩</div>
+            <div>
+              <span style={styles.statLabel}>Cancelled Amount</span>
+              <strong style={styles.statValue}>{formatMoney(cancelledAmount)}</strong>
             </div>
           </div>
         </section>
