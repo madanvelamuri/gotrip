@@ -12,6 +12,8 @@ export default function Bookings() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [cancellingBookingId, setCancellingBookingId] = useState(null);
+  const [cancelFeedback, setCancelFeedback] = useState({ id: null, type: "", text: "" });
 
   // Selected Booking for Pop-up Inspection Modal
   const [selectedBooking, setSelectedBooking] = useState(null);
@@ -39,6 +41,33 @@ export default function Bookings() {
       setLoading(false);
     }
   };
+
+  async function cancelBooking(booking) {
+    const confirmed = window.confirm(
+      `Cancel booking ${booking.booking_reference}? Customer-cancelled trips are not eligible for an advance refund under the current booking policy.`
+    );
+    if (!confirmed) return;
+
+    setCancellingBookingId(booking.id);
+    setCancelFeedback({ id: booking.id, type: "", text: "" });
+    try {
+      const response = await API.patch(`/bookings/${booking.id}/cancel`);
+      const updatedBooking = response.data?.booking;
+      if (updatedBooking) {
+        setBookings((current) => current.map((item) => item.id === booking.id ? updatedBooking : item));
+        setSelectedBooking((current) => current?.id === booking.id ? updatedBooking : current);
+      }
+      setCancelFeedback({ id: booking.id, type: "success", text: "Booking cancelled. We’ll send a confirmation email." });
+    } catch (requestError) {
+      setCancelFeedback({
+        id: booking.id,
+        type: "error",
+        text: requestError.response?.data?.message || "We couldn’t cancel this booking. Please try again.",
+      });
+    } finally {
+      setCancellingBookingId(null);
+    }
+  }
 
   const filteredBookings = useMemo(() => {
     return bookings.filter((booking) => {
@@ -363,16 +392,37 @@ export default function Bookings() {
                   <div style={styles.fareInfo}>
                     Rate: ₹{Number(booking.rate_per_km || 0).toFixed(2)} / KM
                   </div>
-
-                  <button
-                    type="button"
-                    className="booking-details-button"
-                    style={styles.detailsButton}
-                    onClick={() => setSelectedBooking(booking)}
-                  >
-                    View Details <span>→</span>
-                  </button>
+                  <div style={styles.bookingActions}>
+                    {["pending", "confirmed"].includes(currentStatus) && (
+                      <button
+                        type="button"
+                        className="booking-cancel-button"
+                        style={styles.cancelButton}
+                        disabled={cancellingBookingId === booking.id}
+                        onClick={() => cancelBooking(booking)}
+                      >
+                        {cancellingBookingId === booking.id ? "Cancelling…" : "Cancel booking"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="booking-details-button"
+                      style={styles.detailsButton}
+                      onClick={() => setSelectedBooking(booking)}
+                    >
+                      View Details <span>→</span>
+                    </button>
+                  </div>
                 </div>
+                {cancelFeedback.id === booking.id && cancelFeedback.text && (
+                  <p
+                    className={`booking-cancel-feedback ${cancelFeedback.type}`}
+                    role={cancelFeedback.type === "error" ? "alert" : "status"}
+                    style={{ margin: "12px 0 0", color: cancelFeedback.type === "error" ? "#a53c3c" : "#246444", fontSize: "13px", fontWeight: 600 }}
+                  >
+                    {cancelFeedback.text}
+                  </p>
+                )}
 
               </article>
             );
@@ -444,9 +494,28 @@ export default function Bookings() {
                 <span>Calculated Total Fare</span>
                 <strong style={styles.modalTotalFareVal}>{formatCurrency(selectedBooking.total_fare)}</strong>
               </div>
+              {cancelFeedback.id === selectedBooking.id && cancelFeedback.text && (
+                <p
+                  role={cancelFeedback.type === "error" ? "alert" : "status"}
+                  style={{ margin: 0, color: cancelFeedback.type === "error" ? "#a53c3c" : "#246444", fontSize: "13px", fontWeight: 600 }}
+                >
+                  {cancelFeedback.text}
+                </p>
+              )}
             </div>
 
             <div className="booking-inspection-footer" style={styles.modalFooter}>
+              {["pending", "confirmed"].includes(String(selectedBooking.status || "pending").toLowerCase()) && (
+                <button
+                  type="button"
+                  className="booking-cancel-button"
+                  style={styles.cancelButton}
+                  disabled={cancellingBookingId === selectedBooking.id}
+                  onClick={() => cancelBooking(selectedBooking)}
+                >
+                  {cancellingBookingId === selectedBooking.id ? "Cancelling…" : "Cancel booking"}
+                </button>
+              )}
               <button
                 type="button"
                 className="booking-inspection-close"
@@ -756,6 +825,25 @@ const styles = {
     alignItems: "center",
     paddingTop: "18px",
     borderTop: "1px solid #f1f5f9",
+    flexWrap: "wrap",
+    gap: "12px",
+  },
+  bookingActions: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: "8px",
+    flexWrap: "wrap",
+  },
+  cancelButton: {
+    backgroundColor: "#fff7f7",
+    color: "#a53c3c",
+    border: "1px solid #efcaca",
+    padding: "8px 14px",
+    borderRadius: "8px",
+    fontSize: "13px",
+    fontWeight: "700",
+    cursor: "pointer",
   },
   fareInfo: {
     fontSize: "13px",
@@ -956,6 +1044,9 @@ const styles = {
     backgroundColor: "#f8fafc",
     display: "flex",
     justifyContent: "flex-end",
+    alignItems: "center",
+    gap: "10px",
+    flexWrap: "wrap",
   },
   modalCloseAction: {
     backgroundColor: "#2563eb",

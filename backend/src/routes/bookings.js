@@ -291,6 +291,107 @@ router.get("/my", authenticate, async (req, res) => {
 });
 
 // ========================================
+// CUSTOMER CANCEL BOOKING
+// PATCH /api/bookings/:id/cancel
+// ========================================
+
+router.patch("/:id/cancel", authenticate, async (req, res) => {
+  let client;
+
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({ message: "Please sign in to cancel this booking." });
+    }
+
+    client = await pool.connect();
+    await client.query("BEGIN");
+
+    const bookingResult = await client.query(
+      `SELECT * FROM bookings WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+      [req.params.id, req.user.id]
+    );
+    if (!bookingResult.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Booking not found." });
+    }
+
+    const booking = bookingResult.rows[0];
+    const currentStatus = String(booking.status || "pending").toLowerCase();
+    if (!["pending", "confirmed"].includes(currentStatus)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: `This booking cannot be cancelled because it is ${currentStatus}.` });
+    }
+
+    const updatedResult = await client.query(
+      `UPDATE bookings SET status = 'cancelled' WHERE id = $1 RETURNING *`,
+      [booking.id]
+    );
+    const updatedBooking = updatedResult.rows[0];
+
+    await client.query(
+      `INSERT INTO notifications (user_id, title, message, is_read, created_at)
+       VALUES ($1, $2, $3, FALSE, CURRENT_TIMESTAMP)`,
+      [req.user.id, "Booking cancelled", `Your booking ${booking.booking_reference} has been cancelled at your request.`]
+    );
+
+    const userResult = await client.query("SELECT email, name FROM users WHERE id = $1", [req.user.id]);
+    const customer = userResult.rows[0];
+    await client.query("COMMIT");
+
+    const intro = `Hi ${customer?.name || "traveller"}, your booking was cancelled at your request.`;
+    const rows = [
+      { label: "Booking reference", value: booking.booking_reference },
+      { label: "Route", value: `${booking.from_location} → ${booking.to_location}` },
+      { label: "Booking status", value: "Cancelled" },
+    ];
+    const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    if (customer?.email) {
+      void sendEmailSafely({
+        to: customer.email,
+        subject: `GoTrip booking cancelled · ${booking.booking_reference}`,
+        text,
+        html: renderNoticeEmail({
+          label: "Booking update",
+          title: "Your booking has been cancelled",
+          intro,
+          rows,
+          note: "Under GoTrip’s current booking policy, customer-cancelled trips are not eligible for an advance refund. Contact support if you need help.",
+        }),
+      }, "Customer booking cancellation email");
+    }
+    if (process.env.SUPPORT_EMAIL?.trim()) {
+      void sendEmailSafely({
+        to: process.env.SUPPORT_EMAIL.trim(),
+        subject: `Customer cancelled booking · ${booking.booking_reference}`,
+        text: `A customer cancelled a booking.\n\n${rows.map((row) => `${row.label}: ${row.value}`).join("\n")}`,
+        html: renderNoticeEmail({
+          label: "GoTrip operations",
+          title: "Customer booking cancellation",
+          intro: `A customer cancelled booking ${booking.booking_reference}.`,
+          rows,
+        }),
+      }, "Booking cancellation team alert");
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Your booking has been cancelled. A confirmation email will be sent if email delivery is configured.",
+      booking: updatedBooking,
+    });
+  } catch (error) {
+    if (client) {
+      try { await client.query("ROLLBACK"); } catch (rollbackError) {
+        console.error("BOOKING CANCELLATION ROLLBACK ERROR:", rollbackError.message);
+      }
+    }
+    console.error("CUSTOMER BOOKING CANCELLATION ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to cancel this booking right now. Please try again." });
+  } finally {
+    client?.release();
+  }
+});
+
+// ========================================
 // GET USER NOTIFICATIONS
 // GET /api/bookings/notifications/:userId
 // ========================================
