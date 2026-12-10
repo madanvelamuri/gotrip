@@ -17,6 +17,7 @@ export default function Admin() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [refundFilter, setRefundFilter] = useState("all");
 
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [paymentProof, setPaymentProof] = useState(null);
@@ -145,9 +146,11 @@ export default function Admin() {
 
       const bookingStatus = String(booking.status || "pending").toLowerCase();
       const matchesStatus = statusFilter === "all" || bookingStatus === statusFilter;
-      return matchesSearch && matchesStatus;
+      const refundStatus = String(booking.refund_status || "not_required").toLowerCase();
+      const matchesRefund = refundFilter === "all" || refundStatus === refundFilter;
+      return matchesSearch && matchesStatus && matchesRefund;
     });
-  }, [bookings, search, statusFilter]);
+  }, [bookings, search, statusFilter, refundFilter]);
 
   const totalPages = Math.ceil(filteredBookings.length / itemsPerPage) || 1;
   const paginatedBookings = useMemo(() => {
@@ -408,6 +411,22 @@ export default function Admin() {
                 </button>
               ))}
             </div>
+            <label className="refund-filter-control">
+              Refund status
+              <select
+                className="refund-status-filter"
+                value={refundFilter}
+                onChange={(e) => {
+                  setRefundFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value="all">All refunds</option>
+                <option value="pending">Pending</option>
+                <option value="processed">Processed</option>
+                <option value="not_required">Not required</option>
+              </select>
+            </label>
           </div>
 
           <div className="admin-table-wrapper" style={styles.tableWrapper}>
@@ -434,6 +453,7 @@ export default function Admin() {
                     <th style={styles.th}>Vehicle</th>
                     <th style={styles.th}>Fare</th>
                     <th style={styles.th}>Status</th>
+                    <th style={styles.th}>Refund Status</th>
                     <th style={styles.th}>Actions</th>
                   </tr>
                 </thead>
@@ -494,6 +514,15 @@ export default function Admin() {
                             <option value="completed">✓ Completed</option>
                             <option value="cancelled">✕ Cancelled</option>
                           </select>
+                        </td>
+                        <td style={styles.td}>
+                          <span className={`refund-status-badge ${(booking.refund_status || "not-required").replaceAll("_", "-")}`}>
+                            {booking.refund_status === "pending"
+                              ? "Refund pending"
+                              : booking.refund_status === "processed"
+                                ? "Refund processed"
+                                : "—"}
+                          </span>
                         </td>
                         <td style={styles.td}>
                           <button

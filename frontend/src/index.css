@@ -1991,6 +1991,12 @@ input,textarea,select,[contenteditable="true"] { -webkit-user-select: text; user
 .admin-page.has-sidebar .filterButtonsGroup button,
 .admin-page.has-sidebar button[style*="borderRadius"] { border-radius: 10px; }
 .admin-page.has-sidebar .app-car-loader { filter: saturate(.8); }
+.refund-filter-control { display:flex; align-items:center; gap:8px; color:#526456; font-size:12px; font-weight:700; white-space:nowrap; }
+.refund-status-filter { min-height:40px; padding:7px 30px 7px 10px; border:1px solid #dce6d8; border-radius:9px; background:#fbfcf9; color:#2d4133; font:inherit; cursor:pointer; }
+.refund-status-badge { display:inline-flex; align-items:center; min-height:26px; padding:4px 9px; border:1px solid transparent; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; }
+.refund-status-badge.pending { color:#805c00; background:#fff4cf; border-color:#ecd88f; }
+.refund-status-badge.processed { color:#166534; background:#e9f9ee; border-color:#b7e4c1; }
+.refund-status-badge.not-required { color:#637267; background:#f0f3ef; border-color:#dce4da; }
 @media (max-width: 900px) {
   .admin-page.has-sidebar .admin-container { width: calc(100% - 38px) !important; padding-top: 22px !important; }
   .admin-page.has-sidebar .admin-heading { min-height: 190px; padding: 28px !important; }
@@ -2820,4 +2826,13 @@ html[data-theme="dark"] .admin-page.has-sidebar .admin-bookings-panel input {
 html[data-theme="dark"] .admin-page.has-sidebar .admin-bookings-panel input::placeholder {
   color: #9eafa1 !important;
 }
+html[data-theme="dark"] .admin-page.has-sidebar .admin-bookings-panel select {
+  color: #e7eee8 !important;
+  background-color: #111b15 !important;
+  border-color: #3a4b3d !important;
+}
+html[data-theme="dark"] .refund-filter-control { color:#b3c2b5; }
+html[data-theme="dark"] .refund-status-badge.pending { color:#f7d47a; background:#3c3016; border-color:#6a5422; }
+html[data-theme="dark"] .refund-status-badge.processed { color:#9be2ae; background:#173522; border-color:#28583a; }
+html[data-theme="dark"] .refund-status-badge.not-required { color:#b0bcb2; background:#263129; border-color:#3b493e; }
 @media (max-width:520px) { .dashboard-calendar-panel { width:min(340px,calc(100vw - 24px)); padding:14px; } .dashboard-calendar-grid { gap:3px; } .dashboard-calendar-day { border-radius:8px; } }
