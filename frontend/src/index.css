@@ -2309,6 +2309,9 @@ input,textarea,select,[contenteditable="true"] { -webkit-user-select: text; user
 .dashboard-payment-toll-summary > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; color: #546b57; font-size: 12px; font-weight: 700; }
 .dashboard-payment-toll-summary strong { color: #2c6845; white-space: nowrap; }
 .dashboard-payment-toll-summary small { display: block; margin-top: 7px; color: #748275; font-size: 11px; line-height: 1.5; }
+.dashboard-payment-validation { display:flex; align-items:flex-start; gap:8px; margin:9px 0 0; padding:10px 12px; color:#963b36; background:#fff1f0; border:1px solid #f0d0cc; border-radius:10px; font-size:12px; font-weight:650; line-height:1.45; animation:dashboard-payment-error-in .16s ease-out both; }
+.dashboard-payment-validation > span { display:grid; flex:0 0 17px; width:17px; height:17px; place-items:center; color:#fff; background:#bd514b; border-radius:50%; font-size:11px; font-weight:800; }
+@keyframes dashboard-payment-error-in { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
 @media (max-width: 560px) {
   .dashboard-payment-toll-summary > div { flex-direction: column; gap: 5px; }
   .dashboard-vehicle-toll { padding: 9px 10px; }

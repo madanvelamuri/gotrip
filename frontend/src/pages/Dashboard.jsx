@@ -278,6 +278,7 @@ export default function Dashboard() {
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [transactionRef, setTransactionRef] = useState("");
+  const [paymentFormError, setPaymentFormError] = useState("");
 
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -544,7 +545,26 @@ export default function Dashboard() {
 
   function handleTermsAccept() {
     setShowTermsModal(false);
+    setPaymentFormError("");
     setShowPaymentModal(true);
+  }
+
+  function returnToRouteResults() {
+    setPendingVehicle(null);
+    if (Number(distance) > 0 && from.trim() && (tripType !== "outstation" || to.trim())) {
+      setSearched(true);
+    }
+  }
+
+  function closeTermsModal() {
+    setShowTermsModal(false);
+    returnToRouteResults();
+  }
+
+  function closePaymentModal() {
+    setShowPaymentModal(false);
+    setPaymentFormError("");
+    returnToRouteResults();
   }
 
   async function confirmBooking() {
@@ -555,7 +575,7 @@ export default function Dashboard() {
       return;
     }
     if (!transactionRef.trim()) {
-      alert("Please enter the UPI Transaction Reference ID / UTR number.");
+      setPaymentFormError("Enter the UTR number from your UPI payment receipt to continue.");
       return;
     }
     if (!Number.isFinite(Number(distance)) || Number(distance) <= 0) {
@@ -878,14 +898,14 @@ export default function Dashboard() {
       )}
 
       {showTermsModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowTermsModal(false)}>
+        <div style={styles.modalOverlay} onClick={closeTermsModal}>
           <div style={{ ...styles.modalCard, maxWidth: "600px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalEyebrow}>PLEASE REVIEW BEFORE BOOKING</span>
                 <h2 style={styles.modalTitle}>📋 GoTrip Terms & Conditions</h2>
               </div>
-              <button type="button" style={styles.closeModalButton} onClick={() => setShowTermsModal(false)}>✕</button>
+              <button type="button" style={styles.closeModalButton} onClick={closeTermsModal}>✕</button>
             </div>
             <div style={styles.modalBody}>
               <div style={styles.ruleSection}>
@@ -910,7 +930,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div style={styles.modalFooter}>
-              <button type="button" style={{ ...styles.modalCancelAction, marginRight: "10px" }} onClick={() => setShowTermsModal(false)}>Cancel</button>
+              <button type="button" style={{ ...styles.modalCancelAction, marginRight: "10px" }} onClick={closeTermsModal}>Cancel</button>
               <button type="button" style={{ ...styles.modalActionBtn, backgroundColor: "#16a34a" }} onClick={handleTermsAccept}>Accept & Continue to Payment</button>
             </div>
           </div>
@@ -918,14 +938,14 @@ export default function Dashboard() {
       )}
 
       {showPaymentModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowPaymentModal(false)}>
+        <div style={styles.modalOverlay} onClick={closePaymentModal}>
           <div style={{ ...styles.modalCard, maxWidth: "540px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalEyebrow}>SECURE CHECKOUT & ADVANCE PAYMENT</span>
                 <h2 style={styles.modalTitle}>💳 Scan QR or Pay via UPI</h2>
               </div>
-              <button type="button" style={styles.closeModalButton} onClick={() => setShowPaymentModal(false)}>✕</button>
+              <button type="button" style={styles.closeModalButton} onClick={closePaymentModal}>✕</button>
             </div>
             <div style={styles.modalBody}>
               <div style={{ backgroundColor: "#eff6ff", padding: "16px", borderRadius: "14px", textAlign: "center", border: "1px solid #bfdbfe" }}>
@@ -949,7 +969,25 @@ export default function Dashboard() {
               )}
               <div style={styles.inputGroupWrapper}>
                 <label style={styles.fieldLabel}>Enter UPI Transaction Reference ID / UTR Number</label>
-                <input type="text" placeholder="e.g. 435678912345" value={transactionRef} onChange={(e) => setTransactionRef(e.target.value)} style={styles.dateInput} required />
+                <input
+                  type="text"
+                  placeholder="e.g. 435678912345"
+                  value={transactionRef}
+                  onChange={(e) => {
+                    setTransactionRef(e.target.value);
+                    if (e.target.value.trim()) setPaymentFormError("");
+                  }}
+                  aria-invalid={Boolean(paymentFormError)}
+                  aria-describedby={paymentFormError ? "payment-utr-error" : undefined}
+                  style={{ ...styles.dateInput, borderColor: paymentFormError ? "#dc7770" : styles.dateInput.borderColor }}
+                  required
+                />
+                {paymentFormError && (
+                  <p id="payment-utr-error" className="dashboard-payment-validation" role="alert" aria-live="assertive">
+                    <span aria-hidden="true">!</span>
+                    {paymentFormError}
+                  </p>
+                )}
               </div>
               <div style={styles.ruleSection}>
                 <h4 style={{ ...styles.ruleTitle, color: "#1e3a8a" }}>📜 Refund Policy</h4>
@@ -960,7 +998,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div style={styles.modalFooter}>
-              <button style={{ ...styles.modalCancelAction, marginRight: "10px" }} onClick={() => setShowPaymentModal(false)}>Cancel</button>
+              <button type="button" style={{ ...styles.modalCancelAction, marginRight: "10px" }} onClick={closePaymentModal}>Cancel</button>
               <button type="button" disabled={bookingVehicle !== null} style={{ ...styles.modalActionBtn, backgroundColor: "#16a34a", opacity: bookingVehicle !== null ? 0.65 : 1 }} onClick={confirmBooking}>{bookingVehicle !== null ? "Submitting..." : "Verify Payment & Confirm Booking 🚀"}</button>
             </div>
           </div>
