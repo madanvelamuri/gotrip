@@ -130,10 +130,10 @@ router.post("/signup-send-otp", async (req, res) => {
   try {
     const { name, email, mobile, password } = req.body;
 
-    if (!name || !email || !password) {
+    if (!name || !email || !mobile || !password) {
       return res.status(400).json({
         success: false,
-        message: "Name, email and password are required.",
+        message: "Name, email, mobile number and password are required.",
       });
     }
 
@@ -150,10 +150,7 @@ router.post("/signup-send-otp", async (req, res) => {
 
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
-    const cleanMobile =
-      typeof mobile === "string" && mobile.trim()
-        ? mobile.trim()
-        : null;
+    const cleanMobile = typeof mobile === "string" ? mobile.trim() : "";
 
     if (!cleanName || cleanName.length > 100) {
       return res.status(400).json({
@@ -166,6 +163,13 @@ router.post("/signup-send-otp", async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Please enter a valid email address.",
+      });
+    }
+
+    if (!/^\d{10}$/.test(cleanMobile)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid 10-digit mobile number.",
       });
     }
 

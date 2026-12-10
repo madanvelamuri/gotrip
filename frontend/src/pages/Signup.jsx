@@ -42,8 +42,8 @@ export default function SignUp() {
     setError("");
     setSuccess("");
 
-    if (!form.name || !form.email || !form.password || !form.confirmPassword) {
-      setError("Please fill all required fields including a valid email.");
+    if (!form.name || !form.email || !form.mobile || !form.password || !form.confirmPassword) {
+      setError("Please fill in your name, email, mobile number, and password.");
       return;
     }
 
@@ -62,9 +62,8 @@ export default function SignUp() {
       return;
     }
 
-    // Optional validation for mobile if user typed anything
-    if (form.mobile && !/^\d{10}$/.test(form.mobile)) {
-      setError("Enter a valid 10-digit mobile number or leave it blank.");
+    if (!/^\d{10}$/.test(form.mobile.trim())) {
+      setError("Enter a valid 10-digit mobile number.");
       return;
     }
 
@@ -74,7 +73,7 @@ export default function SignUp() {
       const response = await API.post("/auth/signup-send-otp", {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
-        mobile: form.mobile || null,
+        mobile: form.mobile.trim(),
         password: form.password,
       });
 
@@ -150,7 +149,7 @@ export default function SignUp() {
       const response = await API.post("/auth/signup-send-otp", {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
-        mobile: form.mobile || null,
+        mobile: form.mobile.trim(),
         password: form.password,
       });
       setOtp("");
@@ -218,13 +217,16 @@ export default function SignUp() {
               disabled={loading}
             />
 
-            <label style={styles.label}>Mobile Number (Optional)</label>
+            <label style={styles.label}>Mobile Number (Required)</label>
             <input
               style={styles.input}
               type="tel"
               name="mobile"
-              placeholder="10 digit mobile number (optional)"
+              placeholder="Enter your 10-digit mobile number"
               maxLength="10"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              required
               value={form.mobile}
               onChange={handleChange}
               disabled={loading}
