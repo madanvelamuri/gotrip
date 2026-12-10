@@ -2592,3 +2592,21 @@ html[data-theme="dark"] .booking-cancellation-error { color:#ffc5c0; background:
   .booking-cancellation-overlay,.booking-cancellation-dialog,.booking-cancellation-spinner { animation:none !important; }
   .booking-cancellation-body textarea,.booking-cancellation-footer button { transition:none !important; }
 }
+
+/* Shared success dialogs follow the current app theme. */
+.app-success-overlay { background:rgba(12,32,22,.66) !important; backdrop-filter:blur(8px) saturate(.84); animation:customerDialogFade .18s ease both; }
+.app-success-modal { width:min(100%,420px); padding:30px 28px 26px; color:#253a2c; text-align:center; background:linear-gradient(180deg,#fff 0%,#fbfdf9 100%); border:1px solid #dfebdc; border-radius:23px; box-shadow:0 28px 78px rgba(11,43,25,.28); animation:customerDialogRise .22s cubic-bezier(.2,.75,.25,1) both; }
+.app-success-icon { display:grid; width:62px; height:62px; margin:0 auto 17px; place-items:center; background:#edf6e9; border:1px solid #deecd6; border-radius:20px; font-size:34px; animation:auth-step-in .28s ease both; }
+.app-success-modal h3 { margin:0 0 9px !important; color:#223a2a !important; font-size:21px !important; font-weight:800 !important; letter-spacing:-.35px; }
+.app-success-modal p { margin:0 0 23px !important; color:#637367 !important; font-size:14px !important; line-height:1.65 !important; }
+.app-success-action { display:flex; width:100%; min-height:46px; align-items:center; justify-content:center; padding:11px 18px; color:#fff; background:linear-gradient(105deg,#28744f,#175b41); border:1px solid #216d49; border-radius:11px; box-shadow:0 7px 16px rgba(27,94,61,.17); font:inherit; font-size:13px; font-weight:800; cursor:pointer; transition:transform .16s ease,box-shadow .16s ease,filter .16s ease; }
+.app-success-action:hover { transform:translateY(-1px); box-shadow:0 10px 20px rgba(27,94,61,.22); filter:brightness(1.04); }
+.app-success-action:focus-visible { outline:3px solid rgba(51,133,83,.32); outline-offset:3px; }
+html[data-theme="dark"] .app-success-overlay { background:rgba(3,10,6,.76) !important; }
+html[data-theme="dark"] .app-success-modal { color:#e4ece5; background:linear-gradient(160deg,#1b2a20,#151f18); border-color:#38513e; box-shadow:0 28px 90px rgba(0,0,0,.48); }
+html[data-theme="dark"] .app-success-modal h3 { color:#ecf4ed !important; }
+html[data-theme="dark"] .app-success-modal p { color:#b7c7ba !important; }
+html[data-theme="dark"] .app-success-icon { background:#263d2b; border-color:#3a5b3f; }
+html[data-theme="dark"] .app-success-action { color:#f3fbf4; background:linear-gradient(105deg,#28744f,#175b41); border-color:#39815a; }
+@media (max-width:520px) { .app-success-modal { width:min(100%,400px); padding:26px 21px 21px; border-radius:20px; } }
+@media (prefers-reduced-motion:reduce) { .app-success-overlay,.app-success-modal,.app-success-icon { animation:none !important; } .app-success-action { transition:none !important; } }

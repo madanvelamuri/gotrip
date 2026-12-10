@@ -953,12 +953,12 @@ export default function Dashboard() {
       )}
 
       {successModalMessage && (
-        <div style={styles.modalOverlay} onClick={() => { const cb = successActionCallback; setSuccessModalMessage(""); if (cb) cb(); }}>
-          <div style={{ ...styles.modalCard, maxWidth: "400px", textAlign: "center", padding: "30px" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontSize: "50px", marginBottom: "10px" }}>🎉</div>
-            <h3 style={{ fontSize: "20px", fontWeight: "800", color: "#0f172a", marginBottom: "10px" }}>Success!</h3>
-            <p style={{ fontSize: "14px", color: "#475569", marginBottom: "24px", lineHeight: "1.5" }}>{successModalMessage}</p>
-            <button style={{ ...styles.modalActionBtn, width: "100%", padding: "12px" }} onClick={() => { const cb = successActionCallback; setSuccessModalMessage(""); if (cb) cb(); }}>Continue</button>
+        <div className="app-success-overlay" style={styles.modalOverlay} onClick={() => { const cb = successActionCallback; setSuccessModalMessage(""); if (cb) cb(); }}>
+          <div className="app-success-modal" role="dialog" aria-modal="true" aria-labelledby="dashboard-success-title" onClick={(e) => e.stopPropagation()}>
+            <div className="app-success-icon" aria-hidden="true">🎉</div>
+            <h3 id="dashboard-success-title">Success!</h3>
+            <p>{successModalMessage}</p>
+            <button className="app-success-action" onClick={() => { const cb = successActionCallback; setSuccessModalMessage(""); if (cb) cb(); }}>Continue</button>
           </div>
         </div>
       )}
