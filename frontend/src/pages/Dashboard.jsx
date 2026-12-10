@@ -367,7 +367,7 @@ export default function Dashboard() {
   async function handleSupportSubmit(e) {
     e.preventDefault();
     try {
-      await API.post("/support/ticket", { userId: user?.id, subject: supportSubject, message: supportMessage });
+      await API.post("/support/ticket", { userId: user?.id, contactEmail: user?.email, subject: supportSubject, message: supportMessage });
       setSuccessModalMessage("Support ticket submitted!");
       setShowSupportModal(false);
       setSupportMessage("");
@@ -377,7 +377,7 @@ export default function Dashboard() {
   async function handleFeedbackSubmit(e) {
     e.preventDefault();
     try {
-      await API.post("/support/feedback", { userId: user?.id, rating: feedbackRating, comments: feedbackComments });
+      await API.post("/support/feedback", { userId: user?.id, contactEmail: user?.email, rating: feedbackRating, comments: feedbackComments });
       setSuccessModalMessage("Thank you for your feedback!");
       setShowFeedbackModal(false);
       setFeedbackComments("");

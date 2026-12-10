@@ -41,6 +41,8 @@ const PORT = process.env.PORT || 5000;
 const allowedOrigins = [
   "http://localhost:5173",
   "https://gotrip-phi.vercel.app",
+  "https://gotriptravel.in",
+  "https://www.gotriptravel.in",
   "https://gotrip.com",
   "https://www.gotrip.com",
   process.env.FRONTEND_URL,

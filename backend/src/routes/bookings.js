@@ -3,6 +3,7 @@ import express from "express";
 import pool from "../db.js";
 import { authenticate } from "../middleware/auth.js";
 import { calculateFare } from "../utils/fare.js";
+import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
 
 const router = express.Router();
 
@@ -179,11 +180,46 @@ router.post("/", authenticate, async (req, res) => {
       ]
     );
 
+    const booking = result.rows[0];
+    let customer = null;
+    try {
+      const customerResult = await pool.query("SELECT name, email FROM users WHERE id = $1", [req.user.id]);
+      customer = customerResult.rows[0] || null;
+    } catch (error) {
+      console.error("Booking confirmation address lookup failed:", error.message);
+    }
+    const rows = [
+      { label: "Booking reference", value: booking.booking_reference },
+      { label: "Route", value: `${from} → ${to}` },
+      { label: "Travel date", value: travelDate || "To be confirmed" },
+      { label: "Vehicle", value: vehicleType },
+      { label: "Estimated fare", value: `₹${fare.toLocaleString("en-IN")}` },
+    ];
+    const intro = `Hi ${customer?.name || "traveller"}, your GoTrip booking request has been received.`;
+    const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    if (customer?.email) {
+      void sendEmailSafely({
+        to: customer.email,
+        subject: `GoTrip booking received · ${booking.booking_reference}`,
+        text,
+        html: renderNoticeEmail({ label: "Booking update", title: "Your ride request is received", intro, rows, note: "We’ll email you when your booking status changes." }),
+      }, "Booking confirmation");
+    }
+    const supportEmail = process.env.SUPPORT_EMAIL?.trim();
+    if (supportEmail) {
+      void sendEmailSafely({
+        to: supportEmail,
+        subject: `New GoTrip booking · ${booking.booking_reference}`,
+        text,
+        html: renderNoticeEmail({ label: "GoTrip operations", title: "New booking request", intro, rows }),
+      }, "New booking alert");
+    }
+
     // 9. SUCCESS RESPONSE
 
     return res.status(201).json({
       message: "Booking created successfully",
-      booking: result.rows[0],
+      booking,
       pricing: {
         tripType: normalizedTripType,
         ratePerKm: rate,

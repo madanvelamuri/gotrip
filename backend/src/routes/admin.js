@@ -5,6 +5,7 @@ import {
   authenticate,
   authorizeAdmin,
 } from "../middleware/auth.js";
+import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
 
 const router = express.Router();
 
@@ -13,6 +14,56 @@ const router = express.Router();
 // ========================================
 
 const adminAccess = [authenticate, authorizeAdmin];
+
+async function notifyBookingCustomer(booking, { subject, title, intro, statusLabel, statusValue }) {
+  try {
+    const result = await pool.query("SELECT email, name FROM users WHERE id = $1", [booking.user_id]);
+    const customer = result.rows[0];
+    if (!customer?.email) return;
+    const rows = [
+      { label: "Booking reference", value: booking.booking_reference },
+      ...(statusLabel ? [{ label: statusLabel, value: statusValue }] : []),
+      { label: "Route", value: `${booking.from_location} → ${booking.to_location}` },
+      { label: "Travel date", value: booking.travel_date || "To be confirmed" },
+    ];
+    const greeting = `Hi ${customer.name || "traveller"}, ${intro}`;
+    const text = [greeting, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    await sendEmailSafely({
+      to: customer.email,
+      subject,
+      text,
+      html: renderNoticeEmail({ label: "Booking update", title, intro: greeting, rows }),
+    }, "Booking status email");
+  } catch (error) {
+    console.error("Booking status email lookup failed:", error.message);
+  }
+}
+
+async function notifyTicketCustomer(ticket, { subject, title, intro, includeResolution = false }) {
+  try {
+    let email = ticket.message?.match(/(?:^|\n)Email:\s*([^\s\r\n]+)/i)?.[1]?.trim();
+    if (ticket.user_id) {
+      const result = await pool.query("SELECT email, name FROM users WHERE id = $1", [ticket.user_id]);
+      email = result.rows[0]?.email || email;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    const rows = [
+      { label: "Ticket reference", value: `TK-${ticket.id}` },
+      { label: "Topic", value: ticket.subject },
+      { label: "Status", value: ticket.status.replaceAll("_", " ") },
+      ...(includeResolution && ticket.resolution ? [{ label: "Team response", value: ticket.resolution }] : []),
+    ];
+    const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    await sendEmailSafely({
+      to: email,
+      subject,
+      text,
+      html: renderNoticeEmail({ label: "GoTrip support", title, intro, rows }),
+    }, "Support ticket update");
+  } catch (error) {
+    console.error("Support ticket email lookup failed:", error.message);
+  }
+}
 
 // ========================================
 // GET ALL BOOKINGS
@@ -232,6 +283,16 @@ router.patch(
 
       await client.query("COMMIT");
 
+      void notifyBookingCustomer(booking, {
+        subject: `GoTrip payment ${normalizedStatus} · ${booking.booking_reference}`,
+        title: normalizedStatus === "verified" ? "Payment verified" : "Payment needs attention",
+        intro: normalizedStatus === "verified"
+          ? "Your advance payment has been verified and your booking can proceed."
+          : "Your advance payment could not be verified. Please contact GoTrip support for help.",
+        statusLabel: "Payment status",
+        statusValue: normalizedStatus,
+      });
+
       return res.status(200).json({
         success: true,
         message: `Payment ${normalizedStatus} successfully.`,
@@ -325,6 +386,14 @@ router.patch(
           `Your booking reference ${booking.booking_reference} has been ${normalizedStatus} by GoTrip.`,
         ]
       );
+
+      void notifyBookingCustomer(booking, {
+        subject: `GoTrip booking ${normalizedStatus} · ${booking.booking_reference}`,
+        title: `Your booking is ${normalizedStatus}`,
+        intro: `Your booking reference ${booking.booking_reference} has been ${normalizedStatus} by GoTrip.`,
+        statusLabel: "Booking status",
+        statusValue: normalizedStatus,
+      });
 
       return res.status(200).json({
         success: true,
@@ -501,6 +570,12 @@ router.patch(
         );
       }
 
+      void notifyTicketCustomer(ticket, {
+        subject: `GoTrip support ticket update · TK-${ticket.id}`,
+        title: "Your support request was updated",
+        intro: `Your support ticket is now marked as ${normalizedStatus.replaceAll("_", " ")}.`,
+      });
+
       return res.status(200).json({
         success: true,
         message: "Ticket status updated successfully.",
@@ -574,6 +649,13 @@ router.patch(
           ]
         );
       }
+
+      void notifyTicketCustomer(ticket, {
+        subject: `GoTrip support replied · TK-${ticket.id}`,
+        title: "GoTrip support has replied",
+        intro: "Our team has responded to your support request.",
+        includeResolution: true,
+      });
 
       return res.status(200).json({
         success: true,

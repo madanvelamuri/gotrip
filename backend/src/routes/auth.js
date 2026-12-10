@@ -3,19 +3,10 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import pool from "../db.js";
-import { Resend } from "resend";
-import nodemailer from "nodemailer";
 import { randomInt } from "crypto";
+import { sendEmail } from "../services/emailService.js";
 
 const router = express.Router();
-
-// ========================================
-// EMAIL SERVICE
-// ========================================
-
-const resend = process.env.RESEND_API_KEY
-  ? new Resend(process.env.RESEND_API_KEY)
-  : null;
 
 // ========================================
 // TEMPORARY OTP STORAGE
@@ -113,42 +104,7 @@ async function sendOTPEmail(email, otp, purpose = "signup") {
       </table>
     </div>`;
 
-  if (provider === "smtp") {
-    const host = process.env.SMTP_HOST?.trim();
-    const port = Number(process.env.SMTP_PORT || 587);
-    const sender = (process.env.EMAIL_FROM || process.env.SMTP_FROM)?.trim();
-    const user = process.env.SMTP_USER?.trim();
-    const configuredPassword = process.env.SMTP_PASS || process.env.SMTP_PASSWORD;
-    const pass = host?.toLowerCase() === "smtp.gmail.com"
-      ? configuredPassword?.replace(/\s/g, "")
-      : configuredPassword;
-
-    if (!host || !sender || !Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new Error("SMTP_HOST, a valid SMTP_PORT, and EMAIL_FROM are required for SMTP delivery.");
-    }
-    if (Boolean(user) !== Boolean(pass)) {
-      throw new Error("Set both SMTP_USER and SMTP_PASS, or leave both unset for an unauthenticated relay.");
-    }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: process.env.SMTP_SECURE
-        ? process.env.SMTP_SECURE.toLowerCase() === "true"
-        : port === 465,
-      ...(user ? { auth: { user, pass } } : {}),
-    });
-
-    await transporter.sendMail({ from: sender, to: email, subject, text, html });
-    console.log(`OTP email sent via SMTP (${purpose}).`);
-    return;
-  }
-
-  if (provider !== "resend") {
-    throw new Error("EMAIL_PROVIDER must be either smtp or resend.");
-  }
-
-  if (!resend) {
+  if (provider === "resend" && !process.env.RESEND_API_KEY) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("RESEND_API_KEY is not configured.");
     }
@@ -160,32 +116,8 @@ async function sendOTPEmail(email, otp, purpose = "signup") {
     return;
   }
 
-  const sender = process.env.EMAIL_FROM?.trim();
-  if (!sender) {
-    throw new Error(
-      "EMAIL_FROM is required when Resend is configured and must use a domain verified with Resend."
-    );
-  }
-
-  const { data, error } = await resend.emails.send({
-    from: sender,
-
-    to: [email],
-
-    subject,
-    text,
-    html,
-  });
-
-  if (error) {
-    console.error("OTP EMAIL SERVICE ERROR:", error);
-
-    throw new Error(
-      error.message || "Unable to send OTP email."
-    );
-  }
-
-  console.log("OTP email sent:", data?.id);
+  await sendEmail({ to: email, subject, text, html });
+  console.log(`OTP email sent via ${provider} (${purpose}).`);
 }
 
 // ========================================

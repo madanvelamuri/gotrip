@@ -2,6 +2,7 @@
 import express from "express";
 import jwt from "jsonwebtoken";
 import pool from "../db.js";
+import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
 
 const router = express.Router();
 
@@ -253,6 +254,8 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
     );
 
     const booking = bookingResult.rows[0];
+    const customerResult = await client.query("SELECT name, email FROM users WHERE id = $1", [req.authenticatedUserId]);
+    const customer = customerResult.rows[0];
 
     // ========================================
     // 11. INSERT PAYMENT VERIFICATION
@@ -311,6 +314,35 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
     // ========================================
 
     await client.query("COMMIT");
+
+    const rows = [
+      { label: "Booking reference", value: booking.booking_reference },
+      { label: "Route", value: `${booking.from_location} → ${booking.to_location}` },
+      { label: "Travel date", value: String(booking.travel_date) },
+      { label: "Vehicle", value: booking.vehicle_type },
+      { label: "Fare", value: `₹${totalFare.toLocaleString("en-IN")}` },
+      { label: "Advance submitted", value: `₹${advanceAmount.toLocaleString("en-IN")}` },
+      { label: "Status", value: "Awaiting payment verification" },
+    ];
+    const intro = `Hi ${customer?.name || "traveller"}, your booking and payment proof are received. GoTrip will email you again after verification.`;
+    const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    if (customer?.email) {
+      void sendEmailSafely({
+        to: customer.email,
+        subject: `GoTrip booking submitted · ${booking.booking_reference}`,
+        text,
+        html: renderNoticeEmail({ label: "Booking received", title: "Your booking is awaiting review", intro, rows, note: "For your security, payment references are not included in this email." }),
+      }, "Payment submission confirmation");
+    }
+    const supportEmail = process.env.SUPPORT_EMAIL?.trim();
+    if (supportEmail) {
+      void sendEmailSafely({
+        to: supportEmail,
+        subject: `Payment review needed · ${booking.booking_reference}`,
+        text,
+        html: renderNoticeEmail({ label: "GoTrip operations", title: "Booking payment submitted for review", intro, rows }),
+      }, "Payment review alert");
+    }
 
     // ========================================
     // 14. SUCCESS RESPONSE

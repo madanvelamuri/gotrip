@@ -19,6 +19,7 @@ export default function About() {
     try {
       await API.post("/support/ticket", {
         userId: null,
+        contactEmail: email.trim(),
         subject: `[Website inquiry]: ${subject}`,
         message: `Email: ${email.trim()}\n\nQuery Details: ${message.trim()}`,
       });
