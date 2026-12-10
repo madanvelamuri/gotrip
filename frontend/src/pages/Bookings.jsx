@@ -242,6 +242,22 @@ export default function Bookings() {
             <span style={styles.summarySpan}>Total Booked Value</span>
           </div>
         </div>
+
+        <div style={styles.summaryCard}>
+          <span style={styles.summaryIcon}>↩️</span>
+          <div>
+            <strong style={styles.summaryStrong}>
+              {formatCurrency(
+                bookings.reduce((total, booking) =>
+                  (booking.status || "").toLowerCase() === "cancelled"
+                    ? total + Number(booking.total_fare || 0)
+                    : total,
+                0)
+              )}
+            </strong>
+            <span style={styles.summarySpan}>Cancelled Amount</span>
+          </div>
+        </div>
       </section>
 
       {/* FILTERS */}
