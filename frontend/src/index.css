@@ -2800,6 +2800,12 @@ html[data-theme="dark"] .admin-page.has-sidebar .admin-stats > div > div:last-ch
 html[data-theme="dark"] .admin-page.has-sidebar .admin-stats > div > div:last-child > strong {
   color: #b9e7c3 !important;
 }
+html[data-theme="dark"] .admin-page.has-sidebar section.admin-stats[style] {
+  background: transparent !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
 html[data-theme="dark"] .admin-page.has-sidebar section.admin-bookings-panel[style] {
   color: #e3ebe4 !important;
   background: #18231c !important;
