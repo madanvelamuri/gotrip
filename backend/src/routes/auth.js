@@ -139,7 +139,7 @@ async function sendSignupOtp(req, res, role = "customer") {
       const suppliedInvite = Buffer.from(typeof inviteCode === "string" ? inviteCode : "");
       const matchesInvite = configuredInvite.length > 0 && suppliedInvite.length === configuredInvite.length
         && timingSafeEqual(suppliedInvite, configuredInvite);
-      if (!matchesInvite) return res.status(403).json({ success: false, message: "A valid administrator invite code is required." });
+      if (inviteCode && !matchesInvite) return res.status(403).json({ success: false, message: "Invalid administrator invite code." });
     }
 
     if (!name || !email || !mobile || !password) {
