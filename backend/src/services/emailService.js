@@ -15,12 +15,30 @@ export function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+export function getSupportPhone() {
+  return process.env.SUPPORT_PHONE?.trim() || "+91 84658 26241";
+}
+
+export function renderNoticeText({ intro, rows = [], note }) {
+  const supportPhone = getSupportPhone();
+  return [
+    intro,
+    ...rows.map((row) => `${row.label}: ${row.value}`),
+    ...(note ? [note] : []),
+    "",
+    `Need help? Reply to this email or call GoTrip Support at ${supportPhone}.`,
+    "GoTrip Support | gotriptravel.in",
+  ].join("\n");
+}
+
 export function renderNoticeEmail({ label = "GoTrip update", title, intro, rows = [], note = "If you need help, reply to this email and our team will assist you." }) {
   const rowMarkup = rows.map(({ label: rowLabel, value }) => `
     <tr>
-      <td style="padding:10px 12px;border-bottom:1px solid #e7eee9;color:#68776d;font-size:13px;vertical-align:top;">${escapeHtml(rowLabel)}</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #e7eee9;color:#1c3024;font-size:13px;font-weight:700;text-align:right;vertical-align:top;">${escapeHtml(value)}</td>
+      <td style="width:36%;padding:10px 12px;border-bottom:1px solid #e7eee9;color:#68776d;font-size:13px;vertical-align:top;">${escapeHtml(rowLabel)}</td>
+      <td style="width:64%;padding:10px 12px;border-bottom:1px solid #e7eee9;color:#1c3024;font-size:13px;font-weight:700;text-align:right;vertical-align:top;word-break:break-word;">${escapeHtml(value)}</td>
     </tr>`).join("");
+  const supportPhone = getSupportPhone();
+  const phoneHref = supportPhone.replace(/[^+\d]/g, "");
 
   return `
     <div style="margin:0;background:#f3f6f4;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#17251f;">
@@ -33,7 +51,10 @@ export function renderNoticeEmail({ label = "GoTrip update", title, intro, rows 
           ${rows.length ? `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border:1px solid #e1eae3;border-radius:10px;border-spacing:0;overflow:hidden;">${rowMarkup}</table>` : ""}
           <p style="margin:20px 0 0;color:#718078;font-size:12px;line-height:1.6;">${escapeHtml(note)}</p>
         </td></tr>
-        <tr><td style="padding:16px 30px;border-top:1px solid #e7eee9;color:#7a8980;font-size:11px;">GoTrip · Travel made easier</td></tr>
+        <tr><td style="padding:18px 30px;border-top:1px solid #e7eee9;color:#68776d;font-size:12px;line-height:1.7;">
+          Need help? Reply to this email or call <a href="tel:${escapeHtml(phoneHref)}" style="color:#145c43;font-weight:700;text-decoration:none;">${escapeHtml(supportPhone)}</a>.<br>
+          <strong style="color:#1c3024;">GoTrip Support</strong> · <a href="https://gotriptravel.in" style="color:#145c43;text-decoration:none;">gotriptravel.in</a>
+        </td></tr>
       </table>
     </div>`;
 }

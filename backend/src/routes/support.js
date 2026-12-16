@@ -1,6 +1,6 @@
 import express from "express";
 import pool from "../db.js";
-import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
+import { renderNoticeEmail, renderNoticeText, sendEmailSafely } from "../services/emailService.js";
 
 const router = express.Router();
 
@@ -12,7 +12,7 @@ function getContactEmail(value) {
 function notifySupport({ subject, title, intro, rows, replyTo }) {
   const supportEmail = getContactEmail(process.env.SUPPORT_EMAIL);
   if (!supportEmail) return;
-  const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+  const text = renderNoticeText({ intro, rows });
   void sendEmailSafely({
     to: supportEmail,
     replyTo: replyTo || undefined,
@@ -24,7 +24,7 @@ function notifySupport({ subject, title, intro, rows, replyTo }) {
 
 function notifyCustomer({ to, subject, title, intro, rows }) {
   if (!to) return;
-  const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+  const text = renderNoticeText({ intro, rows });
   void sendEmailSafely({
     to,
     subject,
@@ -69,10 +69,10 @@ router.post("/feedback", async (req, res) => {
     const feedbackId = insertResult.rows[0]?.id;
     notifyCustomer({
       to: customerEmail,
-      subject: "Thanks for sharing feedback with GoTrip",
-      title: "We received your feedback",
-      intro: "Thank you for taking a moment to help us improve your GoTrip experience.",
-      rows: [{ label: "Reference", value: feedbackId ? `FB-${feedbackId}` : "Feedback received" }, { label: "Rating", value: `${Number(rating)} / 5` }],
+      subject: "GoTrip has received your feedback",
+      title: "Thank you for your feedback",
+      intro: "We appreciate you taking the time to share your experience. Your feedback has been received and will help us improve our service.",
+      rows: [{ label: "Feedback reference", value: feedbackId ? `FB-${feedbackId}` : "Received" }, { label: "Rating", value: `${Number(rating)} / 5` }],
     });
     notifySupport({
       subject: `New GoTrip feedback${feedbackId ? ` FB-${feedbackId}` : ""}`,
@@ -146,10 +146,14 @@ router.post("/ticket", async (req, res) => {
     const reference = ticketId ? `TK-${ticketId}` : "Support request";
     notifyCustomer({
       to: contactEmail,
-      subject: `GoTrip support request received (${reference})`,
-      title: "Your message is with our team",
-      intro: "We’ve received your support request. Our team will review it and reply by email.",
-      rows: [{ label: "Reference", value: reference }, { label: "Topic", value: subject }],
+      subject: `GoTrip Support: We received your request (${reference})`,
+      title: "Your support request has been received",
+      intro: "Thank you for contacting GoTrip Support. Our team will review your message and follow up using this email address.",
+      rows: [
+        { label: "Ticket reference", value: reference },
+        { label: "Topic", value: subject },
+        { label: "Status", value: "Open — awaiting review" },
+      ],
     });
     notifySupport({
       subject: `New GoTrip support ticket ${reference}`,

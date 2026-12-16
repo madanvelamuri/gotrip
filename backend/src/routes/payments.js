@@ -2,7 +2,7 @@
 import express from "express";
 import jwt from "jsonwebtoken";
 import pool from "../db.js";
-import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
+import { renderNoticeEmail, renderNoticeText, sendEmailSafely } from "../services/emailService.js";
 import { splitTravelSchedule } from "../services/travelSchedule.js";
 
 const router = express.Router();
@@ -335,13 +335,14 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
       { label: "Status", value: "Awaiting payment verification" },
     ];
     const intro = `Hi ${customer?.name || "traveller"}, your booking and payment proof are received. GoTrip will email you again after verification.`;
-    const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    const note = "For your security, payment references are not included in this email.";
+    const text = renderNoticeText({ intro, rows, note });
     if (customer?.email) {
       void sendEmailSafely({
         to: customer.email,
         subject: `GoTrip booking submitted · ${booking.booking_reference}`,
         text,
-        html: renderNoticeEmail({ label: "Booking received", title: "Your booking is awaiting review", intro, rows, note: "For your security, payment references are not included in this email." }),
+        html: renderNoticeEmail({ label: "Booking received", title: "Your booking is awaiting review", intro, rows, note }),
       }, "Payment submission confirmation");
     }
     const supportEmail = process.env.SUPPORT_EMAIL?.trim();
@@ -349,7 +350,7 @@ router.post("/verify", authenticatePaymentUser, async (req, res) => {
       void sendEmailSafely({
         to: supportEmail,
         subject: `Payment review needed · ${booking.booking_reference}`,
-        text,
+        text: renderNoticeText({ intro: "A customer has submitted a booking and payment proof. Please review the payment details in the GoTrip admin panel.", rows }),
         html: renderNoticeEmail({ label: "GoTrip operations", title: "Booking payment submitted for review", intro, rows }),
       }, "Payment review alert");
     }

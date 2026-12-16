@@ -4,7 +4,7 @@ import { randomInt } from "crypto";
 import pool from "../db.js";
 import { authenticate } from "../middleware/auth.js";
 import { calculateFare } from "../utils/fare.js";
-import { renderNoticeEmail, sendEmail, sendEmailSafely } from "../services/emailService.js";
+import { renderNoticeEmail, renderNoticeText, sendEmail, sendEmailSafely } from "../services/emailService.js";
 import { processExpiredBookings } from "../services/bookingLifecycleService.js";
 import { splitTravelSchedule } from "../services/travelSchedule.js";
 
@@ -91,23 +91,29 @@ router.post("/request-otp", authenticate, async (req, res) => {
     };
     const expiry = new Date(Date.now() + BOOKING_OTP_EXPIRY_MS);
     const routeLabel = `${bookingData.from} → ${bookingData.to}`;
+    const otpIntro = "Use the one-time code below to verify your GoTrip booking request. No advance payment is required.";
+    const otpRows = [
+      { label: "Verification code", value: otp },
+      { label: "Route", value: routeLabel },
+      { label: "Vehicle", value: bookingData.vehicleType },
+      { label: "Trip type", value: tripDirection === "round_trip" ? "Round trip" : "One way" },
+      { label: "Billed distance", value: `${fareDistance.toLocaleString("en-IN")} km` },
+      { label: "Fare estimate", value: `₹${fare.toLocaleString("en-IN")}` },
+    ];
 
     await sendEmail({
       to: customer.email,
-      subject: "Verify your GoTrip booking",
-      text: `Your GoTrip booking verification code is ${otp}. It expires in 5 minutes.\n\nRoute: ${routeLabel}\nTrip: ${tripDirection === "round_trip" ? "Round trip" : "One way"}\nVehicle: ${bookingData.vehicleType}\nBilled distance: ${fareDistance.toLocaleString("en-IN")} km\nFare estimate: ₹${fare.toLocaleString("en-IN")}\n\nNo advance payment is required. Never share this code with anyone.`,
+      subject: "GoTrip booking verification code",
+      text: renderNoticeText({
+        intro: otpIntro,
+        rows: otpRows,
+        note: "This code expires in 5 minutes. For your security, never share it with anyone. If you did not request this code, you can ignore this email.",
+      }),
       html: renderNoticeEmail({
         label: "Booking verification",
         title: "Confirm your ride request",
-        intro: `Enter this code in GoTrip to submit your booking request. No advance payment is required.`,
-        rows: [
-          { label: "Verification code", value: otp },
-          { label: "Route", value: routeLabel },
-          { label: "Vehicle", value: bookingData.vehicleType },
-          { label: "Trip type", value: tripDirection === "round_trip" ? "Round trip" : "One way" },
-          { label: "Billed distance", value: `${fareDistance.toLocaleString("en-IN")} km` },
-          { label: "Fare estimate", value: `₹${fare.toLocaleString("en-IN")}` },
-        ],
+        intro: otpIntro,
+        rows: otpRows,
         note: "This code expires in 5 minutes. Never share it with anyone.",
       }),
     });
@@ -360,7 +366,7 @@ router.post("/", authenticate, async (req, res) => {
       { label: "Fare estimate", value: `₹${fare.toLocaleString("en-IN")}` },
     ];
     const intro = `Hi ${customer?.name || "traveller"}, your GoTrip booking request has been received.`;
-    const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    const text = renderNoticeText({ intro, rows, note: "We’ll email you when your booking status changes." });
     if (customer?.email) {
       void sendEmailSafely({
         to: customer.email,
@@ -517,7 +523,8 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
       { label: "Booking status", value: "Cancelled" },
       { label: "Cancellation reason", value: cancellationReason },
     ];
-    const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    const note = "No advance payment was collected, so no refund is due. A ₹200 cancellation fee applies only when a booking is cancelled within 2 hours of booking.";
+    const text = renderNoticeText({ intro, rows, note });
     if (customer?.email) {
       void sendEmailSafely({
         to: customer.email,
@@ -528,15 +535,15 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
           title: "Your booking has been cancelled",
           intro,
           rows,
-          note: "No advance payment was collected, so no refund is needed. A ₹200 cancellation fee applies only when a booking is cancelled within 2 hours.",
+          note,
         }),
       }, "Customer booking cancellation email");
     }
     if (process.env.SUPPORT_EMAIL?.trim()) {
       void sendEmailSafely({
         to: process.env.SUPPORT_EMAIL.trim(),
-        subject: `Customer cancelled booking · ${booking.booking_reference}`,
-        text: `A customer cancelled a booking.\n\n${rows.map((row) => `${row.label}: ${row.value}`).join("\n")}`,
+        subject: `Customer cancellation · ${booking.booking_reference}`,
+        text: renderNoticeText({ intro: "A customer has cancelled a GoTrip booking. Please review the details below.", rows }),
         html: renderNoticeEmail({
           label: "GoTrip operations",
           title: "Customer booking cancellation",

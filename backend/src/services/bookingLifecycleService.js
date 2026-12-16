@@ -1,5 +1,5 @@
 import pool from "../db.js";
-import { renderNoticeEmail, sendEmailSafely } from "./emailService.js";
+import { renderNoticeEmail, renderNoticeText, sendEmailSafely } from "./emailService.js";
 
 let lifecycleRun;
 
@@ -111,7 +111,7 @@ async function processExpiredBookingsOnce() {
           ? "We’ve queued a full refund of your submitted advance to the original UPI payment. Our billing team must complete the UPI transfer; we’ll email you when it has been processed. We’re sorry for the inconvenience and appreciate your understanding."
           : "If you were charged for this booking, please reply to this email or contact GoTrip support and we’ll check it promptly. We’re sorry for the inconvenience.")
       : "We hope you had a pleasant journey. Thank you for choosing GoTrip.";
-    const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`), note].join("\n");
+    const text = renderNoticeText({ intro, rows, note });
     if (booking.email) {
       void sendEmailSafely({
         to: booking.email,
@@ -121,11 +121,17 @@ async function processExpiredBookingsOnce() {
       }, "Automatic booking lifecycle email");
     }
     if (booking.refund_queued && process.env.SUPPORT_EMAIL?.trim()) {
+      const refundOpsRows = [
+        ...rows,
+        { label: "Customer", value: `${booking.customer_name || "Customer"} (${booking.email || "no email"})` },
+        { label: "UPI transaction reference", value: booking.transaction_ref || "Not provided" },
+      ];
+      const refundOpsIntro = `A pending booking has passed its pickup time and was cancelled automatically. Please transfer the full submitted advance and then mark the refund as processed in Admin.`;
       void sendEmailSafely({
         to: process.env.SUPPORT_EMAIL.trim(),
-        subject: `Full refund needs processing · ${booking.booking_reference}`,
-        text: `A pending booking expired and was automatically cancelled. Please process the full UPI refund.\n\n${rows.map((row) => `${row.label}: ${row.value}`).join("\n")}\nCustomer: ${booking.customer_name || "Customer"} (${booking.email || "no email"})\nUPI transaction: ${booking.transaction_ref || "not provided"}`,
-        html: renderNoticeEmail({ label: "GoTrip billing action", title: "Full UPI refund needs processing", intro: `Please transfer the full submitted advance for ${booking.booking_reference} and mark the refund processed in Admin.`, rows }),
+        subject: `Action required: Refund for ${booking.booking_reference}`,
+        text: renderNoticeText({ intro: refundOpsIntro, rows: refundOpsRows }),
+        html: renderNoticeEmail({ label: "GoTrip billing action", title: "Refund transfer requires processing", intro: refundOpsIntro, rows: refundOpsRows }),
       }, "Automatic refund alert");
     }
   }

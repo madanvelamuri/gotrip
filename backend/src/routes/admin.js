@@ -5,7 +5,7 @@ import {
   authenticate,
   authorizeAdmin,
 } from "../middleware/auth.js";
-import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
+import { renderNoticeEmail, renderNoticeText, sendEmailSafely } from "../services/emailService.js";
 import { processExpiredBookings } from "../services/bookingLifecycleService.js";
 
 const router = express.Router();
@@ -28,7 +28,7 @@ async function notifyBookingCustomer(booking, { subject, title, intro, statusLab
       { label: "Pickup", value: booking.travel_date ? `${booking.travel_date}${booking.travel_time ? ` · ${String(booking.travel_time).slice(0, 5)}` : ""} (India time)` : "To be confirmed" },
     ];
     const greeting = `Hi ${customer.name || "traveller"}, ${intro}`;
-    const text = [greeting, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    const text = renderNoticeText({ intro: greeting, rows });
     await sendEmailSafely({
       to: customer.email,
       subject,
@@ -54,7 +54,7 @@ async function notifyTicketCustomer(ticket, { subject, title, intro, includeReso
       { label: "Status", value: ticket.status.replaceAll("_", " ") },
       ...(includeResolution && ticket.resolution ? [{ label: "Team response", value: ticket.resolution }] : []),
     ];
-    const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
+    const text = renderNoticeText({ intro, rows });
     await sendEmailSafely({
       to: email,
       subject,
@@ -216,12 +216,12 @@ router.patch("/bookings/:id/refund-status", ...adminAccess, async (req, res) => 
       { label: "Refund amount", value: `₹${amount}` },
       { label: "Refund status", value: "Processed" },
     ];
-    const note = "Your UPI or bank provider may take additional time to show the credit. Thank you for your patience, and we’re sorry again for the inconvenience.";
+    const note = "The refund transfer has been marked processed by GoTrip. Your UPI or bank provider may take 3–5 business days to display the credit. Please contact us if it has not arrived after that period.";
     if (customer?.email) {
       void sendEmailSafely({
         to: customer.email,
         subject: `GoTrip refund processed · ${payment.booking_reference}`,
-        text: [intro, ...rows.map((row) => `${row.label}: ${row.value}`), note].join("\n"),
+        text: renderNoticeText({ intro, rows, note }),
         html: renderNoticeEmail({ label: "Refund update", title: "Your full refund has been processed", intro, rows, note }),
       }, "Refund processed email");
     }
@@ -643,9 +643,15 @@ router.patch(
       }
 
       void notifyTicketCustomer(ticket, {
-        subject: `GoTrip support ticket update · TK-${ticket.id}`,
-        title: "Your support request was updated",
-        intro: `Your support ticket is now marked as ${normalizedStatus.replaceAll("_", " ")}.`,
+        subject: normalizedStatus === "resolved"
+          ? `GoTrip Support: Ticket TK-${ticket.id} resolved`
+          : `GoTrip Support: Update for ticket TK-${ticket.id}`,
+        title: normalizedStatus === "resolved"
+          ? "Your support request has been resolved"
+          : "An update to your support request",
+        intro: normalizedStatus === "resolved"
+          ? "Our team has marked your support request as resolved. The details are included below. If you still need help, reply to this email and we’ll be glad to assist."
+          : `Our team has updated your support request. Its current status is ${normalizedStatus.replaceAll("_", " ")}.`,
       });
 
       return res.status(200).json({
@@ -723,9 +729,9 @@ router.patch(
       }
 
       void notifyTicketCustomer(ticket, {
-        subject: `GoTrip support replied · TK-${ticket.id}`,
-        title: "GoTrip support has replied",
-        intro: "Our team has responded to your support request.",
+        subject: `GoTrip Support: Ticket TK-${ticket.id} resolved`,
+        title: "Your support request has been resolved",
+        intro: "Thank you for contacting GoTrip Support. Our team has reviewed your request and recorded the response below.",
         includeResolution: true,
       });
 
