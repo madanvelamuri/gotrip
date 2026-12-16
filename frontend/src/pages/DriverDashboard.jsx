@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, BookOpen, CarFront, FileCheck2, LayoutDashboard, MapPin, Power, Settings, Star, Wallet } from "lucide-react";
+import { Bell, BookOpen, CarFront, FileCheck2, Headphones, LayoutDashboard, Mail, MapPin, Moon, Phone, Power, Settings, Star, UserRound, Wallet } from "lucide-react";
 import API from "../services/api";
 import "./DriverDashboard.css";
 
@@ -224,6 +224,7 @@ export default function DriverDashboard() {
   });
   const completedHistory = history.filter((booking) => historyStatus(booking).toLowerCase() === "completed");
   const earningsFromHistory = completedHistory.reduce((sum, booking) => sum + Number(booking.total_fare || 0), 0);
+  const hasFleetVehicle = Boolean(dashboard.vehicle && [dashboard.vehicle.model, dashboard.vehicle.registration, dashboard.vehicle.category].some((value) => String(value || "").trim()));
 
   return (
     <main className="driver-shell">
@@ -362,19 +363,48 @@ export default function DriverDashboard() {
           </label>;
         })}</div>
       </section>}
-      {activePage === "vehicle" && <section id="driver-vehicle" className="driver-info-panel">
-        <div><span>GOTRIP FLEET</span><h2>My Vehicle</h2></div>
-        {dashboard.vehicle ? <div className="driver-vehicle-details"><strong>{dashboard.vehicle.model || "GoTrip vehicle"}</strong><span>{dashboard.vehicle.registration || "Registration not added"}</span><span>{dashboard.vehicle.category || "Category not set"}</span><small>Contact GoTrip Admin if this vehicle assignment needs to be changed.</small></div> : <p className="driver-empty">No GoTrip fleet vehicle is assigned to your account yet.</p>}
+      {activePage === "vehicle" && <section id="driver-vehicle" className="driver-info-panel driver-page-panel driver-vehicle-panel">
+        <div className="driver-page-heading"><span>GOTRIP FLEET</span><h2>My Vehicle</h2><p>Your active company vehicle and assignment details.</p></div>
+        {hasFleetVehicle ? <article className="driver-vehicle-card">
+          <div className="driver-vehicle-icon"><CarFront size={28} /></div>
+          <div className="driver-vehicle-main"><span className="driver-vehicle-active"><i /> Active GoTrip vehicle</span><h3>{dashboard.vehicle.model || "Company vehicle"}</h3><strong className="driver-vehicle-registration">{dashboard.vehicle.registration || "Registration pending"}</strong></div>
+          <div className="driver-vehicle-category"><small>VEHICLE CATEGORY</small><strong>{dashboard.vehicle.category || "Not specified"}</strong></div>
+          <p>This vehicle is owned and managed by GoTrip. Contact support if these details need correction.</p>
+        </article> : <div className="driver-vehicle-empty">
+          <span className="driver-vehicle-icon"><CarFront size={28} /></span>
+          <h3>No vehicle assigned yet</h3>
+          <p>A GoTrip fleet vehicle will appear here after an admin assigns one to your driver account.</p>
+          <a href="mailto:support@gotriptravel.in">Contact GoTrip Support</a>
+        </div>}
       </section>}
       {activePage === "notifications" && <section id="driver-notifications" className="driver-info-panel">
         <div className="driver-history-heading"><div><span>UPDATES</span><h2>Notifications & Alerts</h2></div><button type="button" onClick={loadNotifications}>Refresh</button></div>
         {notifications.length === 0 ? <p className="driver-empty">You’re all caught up. New ride requests and account updates will appear here.</p> : <div className="driver-notification-list">{notifications.map((notification) => <article key={notification.id} className={notification.is_read ? "is-read" : ""}><div><strong>{notification.title || "GoTrip update"}</strong><p>{notification.message}</p><small>{pickupLabel(String(notification.created_at || "").slice(0, 10), String(notification.created_at || "").slice(11, 16))}</small></div>{!notification.is_read && <button type="button" onClick={() => markNotificationRead(notification.id)}>Mark read</button>}</article>)}</div>}
       </section>}
-      {activePage === "settings" && <section id="driver-settings" className="driver-info-panel driver-settings-panel">
-        <div><span>ACCOUNT</span><h2>Settings</h2></div>
-        <p><strong>Profile:</strong> {user.name || "Driver"}{user.mobile || user.phone ? ` · ${user.mobile || user.phone}` : ""}{user.email ? ` · ${user.email}` : ""}</p>
-        <p>Use the Light / Dark mode button at the top of the page to change the dashboard appearance.</p>
-        <div className="driver-settings-actions"><a href="mailto:support@gotriptravel.in">Help / Contact Support</a><button type="button" onClick={signOut}>Log out</button></div>
+      {activePage === "settings" && <section id="driver-settings" className="driver-info-panel driver-page-panel driver-settings-panel">
+        <div className="driver-page-heading"><span>ACCOUNT</span><h2>Settings</h2><p>Manage your profile, appearance, and support options.</p></div>
+        <div className="driver-settings-grid">
+          <article className="driver-settings-card driver-profile-card">
+            <div className="driver-settings-card-heading"><span className="driver-settings-icon"><UserRound size={20} /></span><div><h3>Driver profile</h3><p>Your account details</p></div></div>
+            <div className="driver-profile-fields">
+              <div><UserRound size={16} /><span><small>Full name</small><strong>{user.name || "Driver"}</strong></span></div>
+              <div><Phone size={16} /><span><small>Phone number</small><strong>{user.mobile || user.phone || "Not provided"}</strong></span></div>
+              <div><Mail size={16} /><span><small>Email address</small><strong>{user.email || "Not provided"}</strong></span></div>
+            </div>
+          </article>
+          <article className="driver-settings-card">
+            <div className="driver-settings-card-heading"><span className="driver-settings-icon"><Moon size={20} /></span><div><h3>Appearance</h3><p>Choose the theme that feels comfortable.</p></div></div>
+            <button type="button" className="driver-appearance-button" onClick={() => document.querySelector(".theme-mode-toggle")?.click()}><Moon size={17} />Switch light / dark mode</button>
+          </article>
+          <article className="driver-settings-card">
+            <div className="driver-settings-card-heading"><span className="driver-settings-icon"><Headphones size={20} /></span><div><h3>Need help?</h3><p>Contact GoTrip Support</p></div></div>
+            <div className="driver-support-actions"><a href="mailto:support@gotriptravel.in"><Mail size={15} />Email support</a><a href="tel:+918465826241"><Phone size={15} />Call support</a></div>
+          </article>
+          <article className="driver-settings-card driver-logout-card">
+            <div><h3>Sign out</h3><p>Sign out of your driver account on this device.</p></div>
+            <button type="button" onClick={signOut}>Log out</button>
+          </article>
+        </div>
       </section>}
       <footer className="driver-safety-note">Please use the dashboard only when safely stopped. Follow road rules and never interact with your phone while driving.</footer>
         </div>
