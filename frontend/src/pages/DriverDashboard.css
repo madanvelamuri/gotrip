@@ -4,14 +4,17 @@
   --driver-green: #14734f;
   --driver-border: #dbe8df;
   min-height: 100vh;
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 20px 16px 28px;
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 24px clamp(16px, 4vw, 64px) 32px;
   color: var(--driver-ink);
   background: #f4f7f3;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .driver-shell * { box-sizing: border-box; }
+.driver-header, .driver-alert, .driver-earnings, .driver-rides, .driver-safety-note { width: min(100%, 1440px); margin-left: auto; margin-right: auto; }
 .driver-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .driver-brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .driver-brand-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px; border-radius: 14px; color: #fff; background: var(--driver-green); }
@@ -32,7 +35,8 @@
 .driver-earnings strong { margin-top: 6px; color: var(--driver-ink); font-size: clamp(17px, 4vw, 24px); font-weight: 850; }
 .driver-earnings > div:first-child strong { color: var(--driver-green); font-size: clamp(20px, 5vw, 29px); }
 .driver-earnings > div:last-child strong { display: flex; align-items: center; gap: 4px; font-size: 15px; }
-.driver-rides { margin-top: 22px; }
+.driver-rides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 12px; margin-top: 26px; }
+.driver-section-heading, .driver-empty { grid-column: 1 / -1; }
 .driver-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .driver-section-heading > div > span { color: var(--driver-green); font-size: 10px; font-weight: 850; letter-spacing: .12em; }
 .driver-section-heading h1 { margin: 3px 0 0; font-size: 21px; }
@@ -40,7 +44,7 @@
 .driver-status-chip.is-online { color: #12613f; background: #ddf5e6; }
 .driver-status-chip.is-offline { color: #53645a; background: #e8eee9; }
 .driver-empty { margin: 0; padding: 22px 16px; border: 1px dashed #cbd9ce; border-radius: 14px; color: var(--driver-muted); background: #fff; text-align: center; font-size: 14px; }
-.driver-ride-card { margin-bottom: 12px; padding: 16px; border: 1px solid var(--driver-border); border-radius: 16px; background: #fff; box-shadow: 0 4px 16px #183f290d; }
+.driver-ride-card { min-width: 0; padding: 16px; border: 1px solid var(--driver-border); border-radius: 16px; background: #fff; box-shadow: 0 4px 16px #183f290d; }
 .driver-ride-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #edf1ed; }
 .driver-ride-top > span { color: #547064; font-size: 10px; font-weight: 850; letter-spacing: .08em; }
 .driver-ride-top > strong { color: var(--driver-green); font-size: 22px; white-space: nowrap; }
@@ -61,6 +65,20 @@
 .driver-ride-actions > :only-child { grid-column: 1 / -1; }
 .driver-ride-actions button:disabled { opacity: .65; }
 .driver-safety-note { margin-top: 20px; color: #758279; font-size: 11px; line-height: 1.5; text-align: center; }
+html[data-theme="dark"] .driver-shell { --driver-ink: #e5ece6; --driver-muted: #aab8ac; --driver-green: #55bb84; --driver-border: #334438; color: var(--driver-ink); background: #101813; }
+html[data-theme="dark"] .driver-brand small,
+html[data-theme="dark"] .driver-ride-meta,
+html[data-theme="dark"] .driver-safety-note { color: #aab8ac; }
+html[data-theme="dark"] .driver-earnings,
+html[data-theme="dark"] .driver-ride-card,
+html[data-theme="dark"] .driver-empty { color: #e3ebe4; background: #18231c; border-color: #334438; box-shadow: 0 10px 28px rgba(0,0,0,.18); }
+html[data-theme="dark"] .driver-route strong { color: #e3ebe4; }
+html[data-theme="dark"] .driver-route small,
+html[data-theme="dark"] .driver-ride-top > span { color: #aab8ac; }
+html[data-theme="dark"] .driver-ride-top { border-color: #334438; }
+html[data-theme="dark"] .driver-status-chip.is-offline { color: #d0dbd1; background: #25352b; }
+html[data-theme="dark"] .driver-alert.is-notice { color: #ccebd5; background: #183726; border-color: #2e6547; }
+html[data-theme="dark"] .driver-alert.is-error { color: #ffd3cf; background: #3a1c1a; border-color: #763a34; }
 @media (max-width: 420px) {
   .driver-shell { padding: 14px 11px 22px; }
   .driver-online-toggle { min-width: 128px; min-height: 52px; padding: 0 12px; font-size: 13px; }
