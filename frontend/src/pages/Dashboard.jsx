@@ -277,6 +277,8 @@ export default function Dashboard() {
   const [showInstructionsModal, setShowInstructionsModal] = useState(false);
   const [pendingVehicle, setPendingVehicle] = useState(null);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showTripChoiceModal, setShowTripChoiceModal] = useState(false);
+  const [tripDirection, setTripDirection] = useState("one_way");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [transactionRef, setTransactionRef] = useState("");
   const [paymentFormError, setPaymentFormError] = useState("");
@@ -552,7 +554,19 @@ export default function Dashboard() {
     setPendingVehicle(vehicle);
     setTransactionRef("");
     setShowPaymentModal(false);
+    setTripDirection("one_way");
+    if (tripType === "outstation") setShowTripChoiceModal(true);
+    else setShowTermsModal(true);
+  }
+
+  function continueFromTripChoice() {
+    setShowTripChoiceModal(false);
     setShowTermsModal(true);
+  }
+
+  function closeTripChoiceModal() {
+    setShowTripChoiceModal(false);
+    returnToRouteResults();
   }
 
   function bookingRequestPayload() {
@@ -561,6 +575,7 @@ export default function Dashboard() {
       : to.trim();
     return {
       tripType,
+      tripDirection,
       from: from.trim(),
       fromLat: routeCoordinates?.origin?.lat ?? null,
       fromLng: routeCoordinates?.origin?.lng ?? null,
@@ -584,7 +599,9 @@ export default function Dashboard() {
       setShowTermsModal(false);
       setShowBookingOtpModal(true);
     } catch (error) {
-      setBookingOtpError(error.response?.data?.message || "Could not email your verification code. Please try again.");
+      setBookingOtpError(error.response?.status === 404
+        ? "The booking OTP service is not available yet. Deploy the latest backend, then try again."
+        : error.response?.data?.message || "Could not email your verification code. Please try again.");
       const retryAfter = Number(error.response?.data?.retryAfterSeconds);
       if (retryAfter > 0) setBookingOtpCooldown(retryAfter);
     } finally {
@@ -944,6 +961,46 @@ export default function Dashboard() {
               </div>
             </div>
             <div style={styles.modalFooter}><button style={styles.modalActionBtn} onClick={() => setShowInstructionsModal(false)}>Got It, Let's Travel</button></div>
+          </div>
+        </div>
+      )}
+
+      {showTripChoiceModal && pendingVehicle && (
+        <div className="customer-modal-overlay" style={styles.modalOverlay} onClick={closeTripChoiceModal}>
+          <div className="customer-modal-card dashboard-trip-choice-modal" style={{ ...styles.modalCard, maxWidth: "620px", color: "#173b2b" }} onClick={(event) => event.stopPropagation()}>
+            <div style={styles.modalHeader}>
+              <div>
+                <span style={{ ...styles.modalEyebrow, color: "#28744f" }}>FARE SUMMARY</span>
+                <h2 style={styles.modalTitle}>Choose one way or round trip</h2>
+              </div>
+              <button type="button" style={styles.closeModalButton} onClick={closeTripChoiceModal} aria-label="Close trip type selection">✕</button>
+            </div>
+            <div className="dashboard-trip-choice-body" style={styles.modalBody}>
+              <div className="dashboard-trip-choice-route">
+                <span>{from.split(",")[0]}</span><ArrowRight size={16} aria-hidden="true" /><span>{to.split(",")[0]}</span>
+                <small>{pendingVehicle.vehicle_type} · ₹{Number(pendingVehicle.rate_per_km || 0).toFixed(2)} / KM</small>
+              </div>
+              <div className="dashboard-trip-choice-grid" role="group" aria-label="Select trip direction">
+                {[
+                  { value: "one_way", title: "One way", billedKm: Number(distance), fare: Number(distance) * Number(pendingVehicle.rate_per_km || 0), detail: "Fare for the route shown above." },
+                  { value: "round_trip", title: "Round trip", billedKm: Number(distance) * 2, fare: Number(distance) * Number(pendingVehicle.rate_per_km || 0) * 2, detail: "Return journey on the same route; distance and fare are doubled." },
+                ].map((choice) => (
+                  <button key={choice.value} type="button" className={`dashboard-trip-choice-card${tripDirection === choice.value ? " is-selected" : ""}`} aria-pressed={tripDirection === choice.value} onClick={() => setTripDirection(choice.value)}>
+                    <span className="dashboard-trip-choice-card-title">{choice.title}</span>
+                    <span className="dashboard-trip-choice-line"><span>Route distance</span><strong>{Number(distance).toLocaleString("en-IN")} km</strong></span>
+                    {choice.value === "round_trip" && <span className="dashboard-trip-choice-line"><span>Return distance</span><strong>{Number(distance).toLocaleString("en-IN")} km</strong></span>}
+                    <span className="dashboard-trip-choice-line"><span>Billable distance</span><strong>{choice.billedKm.toLocaleString("en-IN")} km</strong></span>
+                    <span className="dashboard-trip-choice-total"><span>Estimated cab fare</span><strong>₹{choice.fare.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</strong></span>
+                    <small>{choice.detail} Tolls and parking are separate.</small>
+                  </button>
+                ))}
+              </div>
+              <p className="dashboard-trip-choice-note">Round-trip pricing assumes the return journey follows the same route. The date and time selected are for the outbound pickup.</p>
+            </div>
+            <div style={styles.modalFooter}>
+              <button type="button" style={{ ...styles.modalCancelAction, marginRight: "10px" }} onClick={closeTripChoiceModal}>Cancel</button>
+              <button type="button" style={{ ...styles.modalActionBtn, backgroundColor: "#16834d" }} onClick={continueFromTripChoice}>Continue to terms</button>
+            </div>
           </div>
         </div>
       )}

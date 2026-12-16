@@ -11,6 +11,7 @@ router.get("/", async (req, res) => {
       SELECT id, vehicle_type, rate_per_km, trip_type, active
       FROM pricing
       WHERE active = true
+        AND LOWER(vehicle_type) <> 'sedan'
     `;
     let params = [];
 

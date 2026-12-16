@@ -33,6 +33,8 @@ CREATE TABLE bookings (
     to_lng NUMERIC(12,8),
 
     distance_km NUMERIC(10,2) NOT NULL,
+    fare_distance_km NUMERIC(10,2) NOT NULL,
+    trip_direction VARCHAR(20) NOT NULL DEFAULT 'one_way',
 
     vehicle_type VARCHAR(30) NOT NULL,
     rate_per_km NUMERIC(10,2) NOT NULL,
@@ -49,5 +51,4 @@ INSERT INTO pricing
 (vehicle_type, rate_per_km, trip_type)
 VALUES
 ('5 Seater', 10, 'outstation'),
-('7 Seater', 14, 'outstation'),
-('Sedan', 14, 'outstation');
+('7 Seater', 14, 'outstation');

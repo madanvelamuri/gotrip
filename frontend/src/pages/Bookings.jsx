@@ -422,9 +422,9 @@ export default function Bookings() {
                   <div style={styles.bookingDetail}>
                     <span style={styles.detailIcon}>📍</span>
                     <div>
-                      <span style={styles.detailLabel}>Distance</span>
+                      <span style={styles.detailLabel}>{booking.trip_direction === "round_trip" ? "Billed distance · round trip" : "Billed distance"}</span>
                       <strong style={styles.detailValue}>
-                        {Number(booking.distance_km || 0).toFixed(0)} KM
+                        {Number(booking.fare_distance_km || booking.distance_km || 0).toFixed(0)} KM
                       </strong>
                     </div>
                   </div>
@@ -597,8 +597,8 @@ export default function Bookings() {
                   <strong>{selectedBooking.vehicle_type}</strong>
                 </div>
                 <div style={styles.modalInfoItem}>
-                  <span>Total Distance</span>
-                  <strong>{Number(selectedBooking.distance_km || 0).toFixed(0)} KM</strong>
+                  <span>{selectedBooking.trip_direction === "round_trip" ? "Billed distance · round trip" : "Billed distance"}</span>
+                  <strong>{Number(selectedBooking.fare_distance_km || selectedBooking.distance_km || 0).toFixed(0)} KM</strong>
                 </div>
                 <div style={styles.modalInfoItem}>
                   <span>Applied Rate</span>

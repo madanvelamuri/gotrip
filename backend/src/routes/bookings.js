@@ -19,17 +19,19 @@ router.post("/request-otp", authenticate, async (req, res) => {
   try {
     if (!req.user?.id) return res.status(401).json({ message: "Please sign in to verify this booking." });
     const { from, to, distanceKm, vehicleType, tripType, travelDate } = req.body || {};
+    const tripDirection = String(req.body?.tripDirection || "one_way").trim().toLowerCase();
     if (!from || !to || !vehicleType || !tripType || !travelDate || !Number.isFinite(Number(distanceKm)) || Number(distanceKm) <= 0) {
       return res.status(400).json({ message: "Complete your route, vehicle, date and time before requesting a code." });
     }
 
     const normalizedTripType = String(tripType).trim().toLowerCase();
     const schedule = splitTravelSchedule(travelDate);
-    if (!schedule || !["local", "outstation"].includes(normalizedTripType)) {
+    if (!schedule || !["local", "outstation"].includes(normalizedTripType) || !["one_way", "round_trip"].includes(tripDirection)) {
       return res.status(400).json({ message: "Please choose a valid trip type, date and pickup time." });
     }
     const distance = Number(distanceKm);
-    if (distance > 10000) return res.status(400).json({ message: "Please calculate the route again before booking." });
+    const fareDistance = distance * (tripDirection === "round_trip" ? 2 : 1);
+    if (distance > 10000 || fareDistance > 20000) return res.status(400).json({ message: "Please calculate the route again before booking." });
 
     const userResult = await pool.query("SELECT name, email FROM users WHERE id = $1", [req.user.id]);
     const customer = userResult.rows[0];
@@ -45,6 +47,8 @@ router.post("/request-otp", authenticate, async (req, res) => {
         distanceKm: distance,
         vehicleType: String(vehicleType).trim(),
         tripType: normalizedTripType,
+        tripDirection,
+        fareDistanceKm: fareDistance,
         travelDate,
       };
       if (JSON.stringify(existing.bookingData) === JSON.stringify(requestedBooking)) {
@@ -65,13 +69,14 @@ router.post("/request-otp", authenticate, async (req, res) => {
       SELECT rate_per_km FROM pricing
       WHERE LOWER(vehicle_type) = LOWER($1)
         AND LOWER(trip_type) = LOWER($2)
+        AND LOWER(vehicle_type) <> 'sedan'
         AND active = TRUE
       LIMIT 1
     `, [vehicleType, normalizedTripType]);
     if (!pricing.rows.length) return res.status(400).json({ message: `Pricing is unavailable for ${vehicleType}. Please choose another vehicle.` });
 
     const ratePerKm = Number(pricing.rows[0].rate_per_km);
-    const fare = calculateFare(distance, ratePerKm);
+    const fare = calculateFare(fareDistance, ratePerKm);
     const otp = String(randomInt(100000, 1000000));
     const bookingData = {
       ...req.body,
@@ -80,6 +85,8 @@ router.post("/request-otp", authenticate, async (req, res) => {
       distanceKm: distance,
       vehicleType: String(vehicleType).trim(),
       tripType: normalizedTripType,
+      tripDirection,
+      fareDistanceKm: fareDistance,
       travelDate,
     };
     const expiry = new Date(Date.now() + BOOKING_OTP_EXPIRY_MS);
@@ -88,7 +95,7 @@ router.post("/request-otp", authenticate, async (req, res) => {
     await sendEmail({
       to: customer.email,
       subject: "Verify your GoTrip booking",
-      text: `Your GoTrip booking verification code is ${otp}. It expires in 5 minutes.\n\nRoute: ${routeLabel}\nVehicle: ${bookingData.vehicleType}\nOne-way fare estimate: ₹${fare.toLocaleString("en-IN")}\n\nNo advance payment is required. Never share this code with anyone.`,
+      text: `Your GoTrip booking verification code is ${otp}. It expires in 5 minutes.\n\nRoute: ${routeLabel}\nTrip: ${tripDirection === "round_trip" ? "Round trip" : "One way"}\nVehicle: ${bookingData.vehicleType}\nBilled distance: ${fareDistance.toLocaleString("en-IN")} km\nFare estimate: ₹${fare.toLocaleString("en-IN")}\n\nNo advance payment is required. Never share this code with anyone.`,
       html: renderNoticeEmail({
         label: "Booking verification",
         title: "Confirm your ride request",
@@ -97,7 +104,9 @@ router.post("/request-otp", authenticate, async (req, res) => {
           { label: "Verification code", value: otp },
           { label: "Route", value: routeLabel },
           { label: "Vehicle", value: bookingData.vehicleType },
-          { label: "One-way fare estimate", value: `₹${fare.toLocaleString("en-IN")}` },
+          { label: "Trip type", value: tripDirection === "round_trip" ? "Round trip" : "One way" },
+          { label: "Billed distance", value: `${fareDistance.toLocaleString("en-IN")} km` },
+          { label: "Fare estimate", value: `₹${fare.toLocaleString("en-IN")}` },
         ],
         note: "This code expires in 5 minutes. Never share it with anyone.",
       }),
@@ -155,6 +164,7 @@ router.post("/", authenticate, async (req, res) => {
       distanceKm,
       vehicleType,
       tripType,
+      tripDirection = "one_way",
       travelDate,
     } = pending.bookingData;
 
@@ -191,8 +201,9 @@ router.post("/", authenticate, async (req, res) => {
     const normalizedTripType = String(tripType)
       .trim()
       .toLowerCase();
+    const normalizedTripDirection = String(tripDirection || "one_way").trim().toLowerCase();
 
-    if (!["local", "outstation"].includes(normalizedTripType)) {
+    if (!["local", "outstation"].includes(normalizedTripType) || !["one_way", "round_trip"].includes(normalizedTripDirection)) {
       return res.status(400).json({
         message: "Invalid trip type. Select local or outstation.",
       });
@@ -220,6 +231,7 @@ router.post("/", authenticate, async (req, res) => {
       FROM pricing
       WHERE LOWER(vehicle_type) = LOWER($1)
         AND LOWER(trip_type) = LOWER($2)
+        AND LOWER(vehicle_type) <> 'sedan'
         AND active = TRUE
       LIMIT 1
       `,
@@ -242,10 +254,11 @@ router.post("/", authenticate, async (req, res) => {
 
     // 6. CALCULATE FARE
 
-    const fare = calculateFare(
-      numericDistance,
-      rate
-    );
+    const fareDistance = numericDistance * (normalizedTripDirection === "round_trip" ? 2 : 1);
+    if (fareDistance > 20000) {
+      return res.status(400).json({ message: "This trip distance exceeds the booking limit." });
+    }
+    const fare = calculateFare(fareDistance, rate);
 
     if (!Number.isFinite(fare) || fare <= 0) {
       return res.status(400).json({
@@ -276,6 +289,8 @@ router.post("/", authenticate, async (req, res) => {
         to_lat,
         to_lng,
         distance_km,
+        fare_distance_km,
+        trip_direction,
         vehicle_type,
         rate_per_km,
         total_fare,
@@ -299,7 +314,9 @@ router.post("/", authenticate, async (req, res) => {
         $12,
         $13,
         $14,
-        $15
+        $15,
+        $16,
+        $17
       )
       RETURNING *
       `,
@@ -313,6 +330,8 @@ router.post("/", authenticate, async (req, res) => {
         toLat ?? null,
         toLng ?? null,
         numericDistance,
+        fareDistance,
+        normalizedTripDirection,
         vehicleType,
         rate,
         fare,
@@ -335,8 +354,10 @@ router.post("/", authenticate, async (req, res) => {
       { label: "Booking reference", value: booking.booking_reference },
       { label: "Route", value: `${from} → ${to}` },
       { label: "Pickup", value: schedule ? `${schedule.date}${schedule.time ? ` · ${schedule.time.slice(0, 5)}` : ""} (India time)` : "To be confirmed" },
+      { label: "Trip type", value: normalizedTripDirection === "round_trip" ? "Round trip" : "One way" },
       { label: "Vehicle", value: vehicleType },
-      { label: "Estimated fare", value: `₹${fare.toLocaleString("en-IN")}` },
+      { label: "Billed distance", value: `${fareDistance.toLocaleString("en-IN")} km` },
+      { label: "Fare estimate", value: `₹${fare.toLocaleString("en-IN")}` },
     ];
     const intro = `Hi ${customer?.name || "traveller"}, your GoTrip booking request has been received.`;
     const text = [intro, ...rows.map((row) => `${row.label}: ${row.value}`)].join("\n");
@@ -365,8 +386,10 @@ router.post("/", authenticate, async (req, res) => {
       booking,
       pricing: {
         tripType: normalizedTripType,
+        tripDirection: normalizedTripDirection,
         ratePerKm: rate,
         distanceKm: numericDistance,
+        fareDistanceKm: fareDistance,
         totalFare: fare,
       },
     });

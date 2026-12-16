@@ -2846,3 +2846,20 @@ html[data-theme="dark"] .refund-status-badge.pending { color:#f7d47a; background
 html[data-theme="dark"] .refund-status-badge.processed { color:#9be2ae; background:#173522; border-color:#28583a; }
 html[data-theme="dark"] .refund-status-badge.not-required { color:#b0bcb2; background:#263129; border-color:#3b493e; }
 @media (max-width:520px) { .dashboard-calendar-panel { width:min(340px,calc(100vw - 24px)); padding:14px; } .dashboard-calendar-grid { gap:3px; } .dashboard-calendar-day { border-radius:8px; } }
+.dashboard-trip-choice-route { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:14px; border:1px solid #d8e7da; border-radius:12px; background:#f5faf5; color:#173b2b; font-weight:700; }
+.dashboard-trip-choice-route small { flex-basis:100%; color:#50695a; font-size:12px; font-weight:600; }
+.dashboard-trip-choice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.dashboard-trip-choice-card { display:flex; flex-direction:column; gap:11px; min-width:0; padding:16px; border:1px solid #d6e2d9; border-radius:14px; background:#fff; color:#213b2b; text-align:left; cursor:pointer; transition:border-color .15s ease,box-shadow .15s ease,background .15s ease; }
+.dashboard-trip-choice-card:hover,.dashboard-trip-choice-card.is-selected { border-color:#218253; background:#f2faf4; box-shadow:0 0 0 2px rgba(33,130,83,.12); }
+.dashboard-trip-choice-card-title { color:#155c3c; font-size:16px; font-weight:800; }
+.dashboard-trip-choice-line,.dashboard-trip-choice-total { display:flex; justify-content:space-between; gap:8px; color:#53675a; font-size:12px; }
+.dashboard-trip-choice-line strong { color:#243d2e; text-align:right; }
+.dashboard-trip-choice-total { border-top:1px solid #e3ebe5; padding-top:10px; align-items:center; }
+.dashboard-trip-choice-total strong { color:#176c43; font-size:19px; white-space:nowrap; }
+.dashboard-trip-choice-card small,.dashboard-trip-choice-note { color:#5a7061; font-size:11px; line-height:1.5; }
+.dashboard-trip-choice-note { margin:0; }
+html[data-theme="dark"] .dashboard-trip-choice-modal .dashboard-trip-choice-route { background:#f5faf5; color:#173b2b; }
+html[data-theme="dark"] .dashboard-trip-choice-modal h2 { color:#e7eee8 !important; }
+html[data-theme="dark"] .dashboard-trip-choice-modal [style*="modalEyebrow"] { color:#8bc99c !important; }
+html[data-theme="dark"] .dashboard-trip-choice-modal .dashboard-trip-choice-note { color:#c1d0c4; }
+@media (max-width:600px) { .dashboard-trip-choice-grid { grid-template-columns:1fr; } .dashboard-trip-choice-card { padding:13px; } .dashboard-trip-choice-modal .dashboard-trip-choice-body { max-height:65vh; overflow:auto; } }
