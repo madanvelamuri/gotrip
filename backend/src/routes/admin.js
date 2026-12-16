@@ -729,11 +729,11 @@ router.patch(
       const result = await pool.query(
         `
         UPDATE bookings
-        SET status = $1,
-            pickup_otp_hash = CASE WHEN $1 = 'confirmed' THEN $2 WHEN $1 = 'cancelled' THEN NULL ELSE pickup_otp_hash END,
-            pickup_otp_sent_at = CASE WHEN $1 = 'confirmed' THEN CURRENT_TIMESTAMP WHEN $1 = 'cancelled' THEN NULL ELSE pickup_otp_sent_at END,
-            pickup_otp_verified_at = CASE WHEN $1 IN ('confirmed', 'cancelled') THEN NULL ELSE pickup_otp_verified_at END,
-            pickup_otp_attempts = CASE WHEN $1 IN ('confirmed', 'cancelled') THEN 0 ELSE pickup_otp_attempts END
+        SET status = $1::varchar,
+            pickup_otp_hash = CASE WHEN $1::varchar = 'confirmed'::varchar THEN $2::text WHEN $1::varchar = 'cancelled'::varchar THEN NULL ELSE pickup_otp_hash END,
+            pickup_otp_sent_at = CASE WHEN $1::varchar = 'confirmed'::varchar THEN CURRENT_TIMESTAMP WHEN $1::varchar = 'cancelled'::varchar THEN NULL ELSE pickup_otp_sent_at END,
+            pickup_otp_verified_at = CASE WHEN $1::varchar IN ('confirmed'::varchar, 'cancelled'::varchar) THEN NULL ELSE pickup_otp_verified_at END,
+            pickup_otp_attempts = CASE WHEN $1::varchar IN ('confirmed'::varchar, 'cancelled'::varchar) THEN 0 ELSE pickup_otp_attempts END
         WHERE id = $3
         RETURNING *
         `,
