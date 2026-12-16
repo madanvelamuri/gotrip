@@ -325,9 +325,9 @@ export default function Admin() {
         <div className="admin-heading" style={styles.titleRow}>
           <div>
             <span style={styles.eyebrow}>ADMINISTRATION PANEL</span>
-            <h1 style={styles.h1}>Booking & Payment Verification</h1>
+            <h1 style={styles.h1}>Booking Management</h1>
             <p style={styles.subtitle}>
-              Monitor customer reservations, verify advance UPI payment proofs, and manage fleet operations.
+              Review customer reservations, confirm trips, manage fares, and support travellers.
             </p>
           </div>
           <button
@@ -957,13 +957,13 @@ export default function Admin() {
               </button>
 
               <a
-                href="tel:+919876543210"
+                href="tel:+918465826241"
                 style={{ ...styles.contactOptionCard, textDecoration: "none" }}
               >
                 <div style={{ fontSize: "28px" }}>📞</div>
                 <div style={{ textAlign: "left", flex: 1 }}>
                   <strong style={{ display: "block", fontSize: "15px", color: "#0f172a" }}>Call Helpline</strong>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>Speak directly with technical support (+91 98765 43210)</span>
+                  <span style={{ fontSize: "12px", color: "#64748b" }}>Speak directly with technical support (+91 84658 26241)</span>
                 </div>
               </a>
             </div>
@@ -1170,7 +1170,7 @@ export default function Admin() {
                   </div>
                 ) : (
                   <p style={{ fontSize: "13px", color: "#dc2626", margin: 0 }}>
-                    No payment verification record linked yet.
+                    No advance payment is required for this booking.
                   </p>
                 )}
               </div>

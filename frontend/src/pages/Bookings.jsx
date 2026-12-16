@@ -534,7 +534,7 @@ export default function Bookings() {
                 </div>
                 <div className="booking-cancellation-policy" id="booking-cancellation-policy">
                   <span aria-hidden="true">ⓘ</span>
-                  <p>Customer-cancelled trips are not eligible for an advance refund under the current booking policy.</p>
+                  <p>No advance is collected, so no refund is needed. A ₹200 cancellation fee applies only when you cancel within 2 hours.</p>
                 </div>
                 {cancellationError && <p className="booking-cancellation-error" role="alert">{cancellationError}</p>}
               </div>

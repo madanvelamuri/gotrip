@@ -76,7 +76,7 @@ export default function About() {
             <span className="about-eyebrow">LET'S TALK</span>
             <h2>How can we help with your trip?</h2>
             <p>Send a question, booking request, or partnership inquiry. Our team will review it in the support portal.</p>
-            <a href="tel:+919876543210"><Phone size={17} /> Call GoTrip support <span>+91 98765 43210</span></a>
+            <a href="tel:+918465826241"><Phone size={17} /> Call GoTrip support <span>+91 84658 26241</span></a>
           </div>
           <form className="about-inquiry-card" onSubmit={submitInquiry}>
             <div className="about-form-heading"><span><Send size={18} /></span><div><h3>Send an inquiry</h3><p>We’ll route your message to the right team.</p></div></div>

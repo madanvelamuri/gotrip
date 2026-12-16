@@ -4,6 +4,7 @@ import axios from "axios";
 import API from "../services/api";
 import LocationInput from "../components/LocationInput";
 import Sidebar from "../components/Sidebar";
+import OtpCodeInput from "../components/OtpCodeInput";
 import { Bell, Phone, ClipboardList, Headphones, Star, CalendarDays, ChevronLeft, ChevronRight, ShieldCheck, ArrowRight, Clock3, BadgeCheck, LifeBuoy, Sparkles, X, MapPin, IndianRupee } from "lucide-react";
 
 function getStoredUser() {
@@ -279,6 +280,11 @@ export default function Dashboard() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [transactionRef, setTransactionRef] = useState("");
   const [paymentFormError, setPaymentFormError] = useState("");
+  const [showBookingOtpModal, setShowBookingOtpModal] = useState(false);
+  const [bookingOtp, setBookingOtp] = useState("");
+  const [bookingOtpError, setBookingOtpError] = useState("");
+  const [bookingOtpLoading, setBookingOtpLoading] = useState(false);
+  const [bookingOtpCooldown, setBookingOtpCooldown] = useState(0);
 
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -302,6 +308,12 @@ export default function Dashboard() {
 
   const [successModalMessage, setSuccessModalMessage] = useState("");
   const [successActionCallback, setSuccessActionCallback] = useState(null);
+
+  useEffect(() => {
+    if (bookingOtpCooldown <= 0) return undefined;
+    const timer = window.setTimeout(() => setBookingOtpCooldown((seconds) => seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [bookingOtpCooldown]);
 
   function clearRoutePreview() {
     routeSearchController.current?.abort();
@@ -543,10 +555,41 @@ export default function Dashboard() {
     setShowTermsModal(true);
   }
 
-  function handleTermsAccept() {
-    setShowTermsModal(false);
-    setPaymentFormError("");
-    setShowPaymentModal(true);
+  function bookingRequestPayload() {
+    const tripLabel = tripType === "local"
+      ? `Local Rental (${localPackage.replace("_", " Hrs / ")} KM)`
+      : to.trim();
+    return {
+      tripType,
+      from: from.trim(),
+      fromLat: routeCoordinates?.origin?.lat ?? null,
+      fromLng: routeCoordinates?.origin?.lng ?? null,
+      to: tripLabel,
+      toLat: routeCoordinates?.destination?.lat ?? null,
+      toLng: routeCoordinates?.destination?.lng ?? null,
+      distanceKm: Number(distance),
+      vehicleType: pendingVehicle?.vehicle_type,
+      travelDate: `${travelDate} ${tripTime || "10:00"}:00`,
+    };
+  }
+
+  async function handleTermsAccept() {
+    if (!pendingVehicle) return;
+    setBookingOtpError("");
+    setBookingOtp("");
+    setBookingOtpLoading(true);
+    try {
+      const response = await API.post("/bookings/request-otp", bookingRequestPayload());
+      setBookingOtpCooldown(response.data?.resendAfterSeconds || 30);
+      setShowTermsModal(false);
+      setShowBookingOtpModal(true);
+    } catch (error) {
+      setBookingOtpError(error.response?.data?.message || "Could not email your verification code. Please try again.");
+      const retryAfter = Number(error.response?.data?.retryAfterSeconds);
+      if (retryAfter > 0) setBookingOtpCooldown(retryAfter);
+    } finally {
+      setBookingOtpLoading(false);
+    }
   }
 
   function returnToRouteResults() {
@@ -561,62 +604,70 @@ export default function Dashboard() {
     returnToRouteResults();
   }
 
+  function closeBookingOtpModal() {
+    if (bookingVehicle !== null) return;
+    setShowBookingOtpModal(false);
+    setBookingOtp("");
+    setBookingOtpError("");
+    returnToRouteResults();
+  }
+
   function closePaymentModal() {
     setShowPaymentModal(false);
     setPaymentFormError("");
     returnToRouteResults();
   }
 
+  async function resendBookingOtp() {
+    if (bookingOtpCooldown > 0 || bookingOtpLoading) return;
+    setBookingOtpError("");
+    setBookingOtpLoading(true);
+    try {
+      const response = await API.post("/bookings/request-otp", bookingRequestPayload());
+      setBookingOtp("");
+      setBookingOtpCooldown(response.data?.resendAfterSeconds || 30);
+    } catch (error) {
+      setBookingOtpError(error.response?.data?.message || "Could not resend the code. Please try again.");
+      const retryAfter = Number(error.response?.data?.retryAfterSeconds);
+      if (retryAfter > 0) setBookingOtpCooldown(retryAfter);
+    } finally {
+      setBookingOtpLoading(false);
+    }
+  }
+
   async function confirmBooking() {
     if (!pendingVehicle) return;
-    if (!user?.id) {
-      alert("Your session is not valid. Please sign in again.");
-      navigate("/signin");
+    if (!/^\d{6}$/.test(bookingOtp)) {
+      setBookingOtpError("Enter the 6-digit code sent to your email.");
       return;
     }
-    if (!transactionRef.trim()) {
-      setPaymentFormError("Enter the UTR number from your UPI payment receipt to continue.");
-      return;
-    }
-    if (!Number.isFinite(Number(distance)) || Number(distance) <= 0) {
-      alert("Please search your route or select a valid rental package first.");
-      return;
-    }
-
+    setBookingOtpError("");
+    setBookingVehicle(pendingVehicle.id);
     try {
-      setBookingVehicle(pendingVehicle.id);
-
-      const tripLabel = tripType === "local"
-        ? `Local Rental (${localPackage.replace("_", " Hrs / ")} KM)`
-        : to.trim();
-      const scheduledDateTime = `${travelDate} ${tripTime || "10:00"}:00`;
-
-      // Now includes tripType to satisfy backend requirements
-      const response = await API.post("/payments/verify", {
-        tripType,
-        from: from.trim(),
-        fromLat: routeCoordinates?.origin?.lat ?? null,
-        fromLng: routeCoordinates?.origin?.lng ?? null,
-        to: tripLabel,
-        toLat: routeCoordinates?.destination?.lat ?? null,
-        toLng: routeCoordinates?.destination?.lng ?? null,
-        distanceKm: Number(distance),
-        vehicleType: pendingVehicle.vehicle_type,
-        travelDate: scheduledDateTime,
-        transactionRef: transactionRef.trim()
-      });
-
-      setShowPaymentModal(false);
-      setSuccessModalMessage(response.data?.message || "Payment proof submitted successfully. It is pending admin verification.");
+      const response = await API.post("/bookings", { otp: bookingOtp });
+      setShowBookingOtpModal(false);
+      setSuccessModalMessage(response.data?.message || "Your booking request is submitted and pending confirmation.");
       setSuccessActionCallback(() => () => navigate("/bookings"));
       setPendingVehicle(null);
-      setTransactionRef("");
+      setBookingOtp("");
+      setBookingOtpCooldown(0);
     } catch (error) {
-      alert(error.response?.data?.message || "Booking submission failed.");
+      setBookingOtpError(error.response?.data?.message || "Booking verification failed. Please try again.");
     } finally {
       setBookingVehicle(null);
     }
   }
+
+  /* Legacy UPI/UTR booking submission is retained while the app uses email OTP.
+  async function confirmPaidBookingLegacy() {
+    if (!pendingVehicle || !transactionRef.trim()) return;
+    const response = await API.post("/payments/verify", {
+      ...bookingRequestPayload(),
+      transactionRef: transactionRef.trim(),
+    });
+    return response;
+  }
+  */
 
   async function handleSupportSubmit(e) {
     e.preventDefault();
@@ -848,7 +899,7 @@ export default function Dashboard() {
                       />
                       <h3 style={styles.vehicleTitle}>{vehicle.vehicle_type}</h3>
                       <p style={styles.vehicleRate}>₹{rate.toFixed(2)} / KM</p>
-                      <div style={styles.fareContainer}><span style={styles.fareLabel}>Total Fare</span><div className="dashboard-fare" style={styles.fare}>₹{fare.toLocaleString("en-IN")}</div></div>
+                      <div style={styles.fareContainer}><span style={styles.fareLabel}>{tripType === "outstation" ? `One-way fare · ${Number(distance).toLocaleString("en-IN")} KM` : "Total Fare"}</span><div className="dashboard-fare" style={styles.fare}>₹{fare.toLocaleString("en-IN")}</div></div>
                       {tripType === "outstation" && (
                         <div className="dashboard-vehicle-toll">
                           <span>Estimated tolls</span>
@@ -925,18 +976,27 @@ export default function Dashboard() {
                 <h4 style={styles.ruleTitle}>ℹ️ Booking & Payment</h4>
                 <ul style={styles.ruleList}>
                   <li>Please verify your pickup location, destination, travel date, and selected vehicle before continuing.</li>
-                  <li>After accepting these terms, you will be taken to the existing GoTrip UPI payment step to submit your advance payment details.</li>
+                  <li>No advance payment is collected. After accepting these terms, verify the 6-digit code sent to your email to submit the booking request.</li>
                 </ul>
               </div>
+              <div style={styles.ruleSection}>
+                <h4 style={styles.ruleTitle}>💳 Payment & Cancellation</h4>
+                <ul style={styles.ruleList}>
+                  <li>No advance is collected, so no advance refund is needed.</li>
+                  <li>A ₹200 cancellation fee applies only when a booking is cancelled within 2 hours.</li>
+                </ul>
+              </div>
+              {bookingOtpError && <p className="dashboard-payment-validation" role="alert">{bookingOtpError}</p>}
             </div>
             <div style={styles.modalFooter}>
               <button type="button" style={{ ...styles.modalCancelAction, marginRight: "10px" }} onClick={closeTermsModal}>Cancel</button>
-              <button type="button" style={{ ...styles.modalActionBtn, backgroundColor: "#16a34a" }} onClick={handleTermsAccept}>Accept & Continue to Payment</button>
+              <button type="button" disabled={bookingOtpLoading} style={{ ...styles.modalActionBtn, backgroundColor: "#16a34a", opacity: bookingOtpLoading ? 0.7 : 1 }} onClick={handleTermsAccept}>{bookingOtpLoading ? "Sending code…" : "Accept & Verify OTP"}</button>
             </div>
           </div>
         </div>
       )}
 
+      {/* Legacy UPI QR + UTR payment popup is intentionally disabled for the no-advance OTP booking model.
       {showPaymentModal && (
         <div style={styles.modalOverlay} onClick={closePaymentModal}>
           <div style={{ ...styles.modalCard, maxWidth: "540px" }} onClick={(e) => e.stopPropagation()}>
@@ -990,16 +1050,44 @@ export default function Dashboard() {
                 )}
               </div>
               <div style={styles.ruleSection}>
-                <h4 style={{ ...styles.ruleTitle, color: "#1e3a8a" }}>📜 Refund Policy</h4>
+                <h4 style={styles.ruleTitle}>📜 Payment & Cancellation</h4>
                 <ul style={styles.ruleList}>
-                  <li>The advance amount (₹{advanceAmount}) is <strong>non-refundable</strong> if cancelled by customer.</li>
-                  <li>If GoTrip cancels your trip, you will receive a <strong>100% full refund</strong> instantly.</li>
+                  <li>No advance is collected, so no advance refund is needed.</li>
+                  <li>A ₹200 cancellation fee applies only when a booking is cancelled within 2 hours.</li>
                 </ul>
               </div>
             </div>
             <div style={styles.modalFooter}>
               <button type="button" style={{ ...styles.modalCancelAction, marginRight: "10px" }} onClick={closePaymentModal}>Cancel</button>
               <button type="button" disabled={bookingVehicle !== null} style={{ ...styles.modalActionBtn, backgroundColor: "#16a34a", opacity: bookingVehicle !== null ? 0.65 : 1 }} onClick={confirmBooking}>{bookingVehicle !== null ? "Submitting..." : "Verify Payment & Confirm Booking 🚀"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      */}
+
+      {showBookingOtpModal && (
+        <div className="customer-modal-overlay booking-otp-overlay" style={styles.modalOverlay} onClick={closeBookingOtpModal}>
+          <div className="customer-modal-card booking-otp-modal" style={{ ...styles.modalCard, maxWidth: "480px", color: "#1d3928" }} onClick={(event) => event.stopPropagation()}>
+            <div style={styles.modalHeader}>
+              <div>
+                <span style={{ ...styles.modalEyebrow, color: "#28744f" }}>BOOKING SECURITY</span>
+                <h2 style={styles.modalTitle}>Verify your booking</h2>
+              </div>
+              <button type="button" style={styles.closeModalButton} onClick={closeBookingOtpModal} disabled={bookingVehicle !== null}>✕</button>
+            </div>
+            <div style={{ ...styles.modalBody, alignItems: "center", textAlign: "center" }}>
+              <div className="booking-otp-icon"><ShieldCheck size={26} /></div>
+              <p className="booking-otp-copy">We sent a 6-digit verification code to <strong>{user?.email || "your email"}</strong>. Enter it to submit your booking. No advance payment is required.</p>
+              <OtpCodeInput value={bookingOtp} onChange={(value) => { setBookingOtp(value); if (bookingOtpError) setBookingOtpError(""); }} disabled={bookingVehicle !== null} label="Booking verification code" autoFocus />
+              {bookingOtpError && <p className="dashboard-payment-validation booking-otp-error" role="alert" aria-live="assertive">{bookingOtpError}</p>}
+              <button className="booking-otp-resend" type="button" onClick={resendBookingOtp} disabled={bookingOtpCooldown > 0 || bookingOtpLoading || bookingVehicle !== null}>
+                {bookingOtpLoading ? "Sending code…" : bookingOtpCooldown > 0 ? `Resend code in ${bookingOtpCooldown}s` : "Resend code"}
+              </button>
+            </div>
+            <div style={styles.modalFooter}>
+              <button type="button" style={{ ...styles.modalCancelAction, marginRight: "10px" }} onClick={closeBookingOtpModal} disabled={bookingVehicle !== null}>Cancel</button>
+              <button type="button" style={{ ...styles.modalActionBtn, backgroundColor: "#16834d", opacity: bookingVehicle !== null ? 0.7 : 1 }} onClick={confirmBooking} disabled={bookingVehicle !== null}>{bookingVehicle !== null ? "Verifying…" : "Verify & Submit Booking"}</button>
             </div>
           </div>
         </div>
@@ -1090,11 +1178,11 @@ export default function Dashboard() {
                   <span style={{ fontSize: "12px", color: "#64748b" }}>Persistent chat until issue is resolved or type 'agent'</span>
                 </div>
               </button>
-              <a href="tel:+919876543210" style={{ ...styles.contactOptionCard, textDecoration: "none" }}>
+              <a href="tel:+918465826241" style={{ ...styles.contactOptionCard, textDecoration: "none" }}>
                 <div style={{ fontSize: "28px" }}>📞</div>
                 <div style={{ textAlign: "left", flex: 1 }}>
                   <strong style={{ display: "block", fontSize: "15px", color: "#0f172a" }}>Call Helpline</strong>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>Speak directly with our customer care (+91 98765 43210)</span>
+                  <span style={{ fontSize: "12px", color: "#64748b" }}>Speak directly with our customer care (+91 84658 26241)</span>
                 </div>
               </a>
             </div>
@@ -1296,7 +1384,7 @@ const styles = {
   closeModalButton: { background: "none", border: "none", fontSize: "18px", fontWeight: "bold", color: "#64748b", cursor: "pointer" },
   modalBody: { padding: "28px", maxHeight: "65vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: "20px" },
   ruleSection: { backgroundColor: "#f8fafc", padding: "18px", borderRadius: "14px", border: "1px solid #e2e8f0" },
-  ruleTitle: { fontSize: "14px", fontWeight: "800", margin: "0 0 10px 0" },
+  ruleTitle: { color: "#155c3c", fontSize: "14px", fontWeight: "800", margin: "0 0 10px 0" },
   ruleList: { margin: 0, paddingLeft: "18px", fontSize: "13px", color: "#334155", lineHeight: "1.6", display: "flex", flexDirection: "column", gap: "6px" },
   modalFooter: { padding: "20px 28px", borderTop: "1px solid #e2e8f0", backgroundColor: "#f8fafc", display: "flex", justifyContent: "flex-end" },
   modalActionBtn: { backgroundColor: "#2563eb", color: "#ffffff", border: "none", padding: "12px 24px", borderRadius: "10px", fontSize: "14px", fontWeight: "700", cursor: "pointer" },

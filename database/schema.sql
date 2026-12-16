@@ -11,10 +11,12 @@ CREATE TABLE users (
 
 CREATE TABLE pricing (
     id SERIAL PRIMARY KEY,
-    vehicle_type VARCHAR(30) UNIQUE NOT NULL,
+    vehicle_type VARCHAR(30) NOT NULL,
     rate_per_km NUMERIC(10,2) NOT NULL,
+    trip_type VARCHAR(20) NOT NULL DEFAULT 'outstation',
     active BOOLEAN DEFAULT TRUE,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (vehicle_type, trip_type)
 );
 
 CREATE TABLE bookings (
@@ -44,7 +46,8 @@ CREATE TABLE bookings (
 );
 
 INSERT INTO pricing
-(vehicle_type, rate_per_km)
+(vehicle_type, rate_per_km, trip_type)
 VALUES
-('5 Seater', 10),
-('7 Seater', 14);
+('5 Seater', 10, 'outstation'),
+('7 Seater', 14, 'outstation'),
+('Sedan', 14, 'outstation');

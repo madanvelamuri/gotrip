@@ -149,7 +149,7 @@ export default function Home() {
                 </div>
                 <div className="home-fleet-copy">
                   <h3 style={styles.vehicleTitle}>{item.vehicle_type}</h3>
-                  <p style={styles.pricingSubtitle}>{item.trip_type === "local" ? "For your city plans" : "For the miles ahead"}</p>
+                  <p style={styles.pricingSubtitle}>{item.trip_type === "local" ? "Hourly and full-day city plans" : "One-way outstation fare · pay per kilometre"}</p>
                   <div style={styles.rateDisplay}>
                     <strong style={styles.rateAmount}>{formatMoney(item.rate_per_km)}</strong>
                     <span style={styles.rateUnit}> / KM</span>
@@ -193,13 +193,13 @@ export default function Home() {
               </button>
 
               <a
-                href="tel:+919876543210"
+                href="tel:+918465826241"
                 style={{ ...styles.contactOptionCard, textDecoration: "none" }}
               >
                 <div style={{ fontSize: "28px" }}>📞</div>
                 <div style={{ textAlign: "left", flex: 1 }}>
                   <strong style={{ display: "block", fontSize: "15px", color: "#0f172a" }}>Call Helpline</strong>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>Speak directly with our customer care (+91 98765 43210)</span>
+                  <span style={{ fontSize: "12px", color: "#64748b" }}>Speak directly with our customer care (+91 84658 26241)</span>
                 </div>
               </a>
             </div>

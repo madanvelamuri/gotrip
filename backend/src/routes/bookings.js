@@ -1,13 +1,126 @@
 
 import express from "express";
+import { randomInt } from "crypto";
 import pool from "../db.js";
 import { authenticate } from "../middleware/auth.js";
 import { calculateFare } from "../utils/fare.js";
-import { renderNoticeEmail, sendEmailSafely } from "../services/emailService.js";
+import { renderNoticeEmail, sendEmail, sendEmailSafely } from "../services/emailService.js";
 import { processExpiredBookings } from "../services/bookingLifecycleService.js";
 import { splitTravelSchedule } from "../services/travelSchedule.js";
 
 const router = express.Router();
+// Matches the existing email OTP flow; entries expire and are removed after use.
+const pendingBookingOtps = new Map();
+const BOOKING_OTP_EXPIRY_MS = 5 * 60 * 1000;
+const BOOKING_OTP_RESEND_MS = 30 * 1000;
+const BOOKING_OTP_MAX_ATTEMPTS = 5;
+
+router.post("/request-otp", authenticate, async (req, res) => {
+  try {
+    if (!req.user?.id) return res.status(401).json({ message: "Please sign in to verify this booking." });
+    const { from, to, distanceKm, vehicleType, tripType, travelDate } = req.body || {};
+    if (!from || !to || !vehicleType || !tripType || !travelDate || !Number.isFinite(Number(distanceKm)) || Number(distanceKm) <= 0) {
+      return res.status(400).json({ message: "Complete your route, vehicle, date and time before requesting a code." });
+    }
+
+    const normalizedTripType = String(tripType).trim().toLowerCase();
+    const schedule = splitTravelSchedule(travelDate);
+    if (!schedule || !["local", "outstation"].includes(normalizedTripType)) {
+      return res.status(400).json({ message: "Please choose a valid trip type, date and pickup time." });
+    }
+    const distance = Number(distanceKm);
+    if (distance > 10000) return res.status(400).json({ message: "Please calculate the route again before booking." });
+
+    const userResult = await pool.query("SELECT name, email FROM users WHERE id = $1", [req.user.id]);
+    const customer = userResult.rows[0];
+    if (!customer?.email) return res.status(400).json({ message: "Add an email address to your account to verify bookings." });
+
+    const key = String(req.user.id);
+    const existing = pendingBookingOtps.get(key);
+    if (existing && Date.now() < existing.resendAvailableAt) {
+      const requestedBooking = {
+        ...req.body,
+        from: String(from).trim(),
+        to: String(to).trim(),
+        distanceKm: distance,
+        vehicleType: String(vehicleType).trim(),
+        tripType: normalizedTripType,
+        travelDate,
+      };
+      if (JSON.stringify(existing.bookingData) === JSON.stringify(requestedBooking)) {
+        return res.status(200).json({
+          success: true,
+          message: `A booking code was already sent. Check ${customer.email}.`,
+          expiresInSeconds: Math.max(0, Math.floor((existing.expiresAt - Date.now()) / 1000)),
+          resendAfterSeconds: Math.ceil((existing.resendAvailableAt - Date.now()) / 1000),
+        });
+      }
+      return res.status(429).json({
+        message: "Please wait before requesting another booking code.",
+        retryAfterSeconds: Math.ceil((existing.resendAvailableAt - Date.now()) / 1000),
+      });
+    }
+
+    const pricing = await pool.query(`
+      SELECT rate_per_km FROM pricing
+      WHERE LOWER(vehicle_type) = LOWER($1)
+        AND LOWER(trip_type) = LOWER($2)
+        AND active = TRUE
+      LIMIT 1
+    `, [vehicleType, normalizedTripType]);
+    if (!pricing.rows.length) return res.status(400).json({ message: `Pricing is unavailable for ${vehicleType}. Please choose another vehicle.` });
+
+    const ratePerKm = Number(pricing.rows[0].rate_per_km);
+    const fare = calculateFare(distance, ratePerKm);
+    const otp = String(randomInt(100000, 1000000));
+    const bookingData = {
+      ...req.body,
+      from: String(from).trim(),
+      to: String(to).trim(),
+      distanceKm: distance,
+      vehicleType: String(vehicleType).trim(),
+      tripType: normalizedTripType,
+      travelDate,
+    };
+    const expiry = new Date(Date.now() + BOOKING_OTP_EXPIRY_MS);
+    const routeLabel = `${bookingData.from} → ${bookingData.to}`;
+
+    await sendEmail({
+      to: customer.email,
+      subject: "Verify your GoTrip booking",
+      text: `Your GoTrip booking verification code is ${otp}. It expires in 5 minutes.\n\nRoute: ${routeLabel}\nVehicle: ${bookingData.vehicleType}\nOne-way fare estimate: ₹${fare.toLocaleString("en-IN")}\n\nNo advance payment is required. Never share this code with anyone.`,
+      html: renderNoticeEmail({
+        label: "Booking verification",
+        title: "Confirm your ride request",
+        intro: `Enter this code in GoTrip to submit your booking request. No advance payment is required.`,
+        rows: [
+          { label: "Verification code", value: otp },
+          { label: "Route", value: routeLabel },
+          { label: "Vehicle", value: bookingData.vehicleType },
+          { label: "One-way fare estimate", value: `₹${fare.toLocaleString("en-IN")}` },
+        ],
+        note: "This code expires in 5 minutes. Never share it with anyone.",
+      }),
+    });
+
+    pendingBookingOtps.set(key, {
+      otp,
+      bookingData,
+      expiresAt: expiry.getTime(),
+      resendAvailableAt: Date.now() + BOOKING_OTP_RESEND_MS,
+      attempts: 0,
+    });
+    return res.status(200).json({
+      success: true,
+      message: `A 6-digit code was sent to ${customer.email}.`,
+      expiresInSeconds: Math.floor(BOOKING_OTP_EXPIRY_MS / 1000),
+      resendAfterSeconds: Math.floor(BOOKING_OTP_RESEND_MS / 1000),
+    });
+  } catch (error) {
+    console.error("BOOKING OTP REQUEST ERROR:", error.message);
+    return res.status(500).json({ message: "Could not send the booking code. Check your email settings and try again." });
+  }
+});
 
 // ========================================
 // CREATE BOOKING
@@ -16,6 +129,22 @@ const router = express.Router();
 
 router.post("/", authenticate, async (req, res) => {
   try {
+    const key = String(req.user?.id || "");
+    const pending = pendingBookingOtps.get(key);
+    if (!pending) return res.status(400).json({ message: "Request a booking verification code first." });
+    if (Date.now() > pending.expiresAt) {
+      pendingBookingOtps.delete(key);
+      return res.status(400).json({ message: "The booking code expired. Request a new one." });
+    }
+    pending.attempts += 1;
+    if (pending.attempts > BOOKING_OTP_MAX_ATTEMPTS) {
+      pendingBookingOtps.delete(key);
+      return res.status(429).json({ message: "Too many incorrect attempts. Request a new booking code." });
+    }
+    if (String(req.body?.otp || "").trim() !== pending.otp) {
+      return res.status(400).json({ message: "That code doesn’t match. Check your email and try again." });
+    }
+
     const {
       from,
       fromLat,
@@ -27,7 +156,7 @@ router.post("/", authenticate, async (req, res) => {
       vehicleType,
       tripType,
       travelDate,
-    } = req.body;
+    } = pending.bookingData;
 
     // 1. VALIDATE USER
 
@@ -194,6 +323,7 @@ router.post("/", authenticate, async (req, res) => {
     );
 
     const booking = result.rows[0];
+    pendingBookingOtps.delete(key);
     let customer = null;
     try {
       const customerResult = await pool.query("SELECT name, email FROM users WHERE id = $1", [req.user.id]);
@@ -375,7 +505,7 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
           title: "Your booking has been cancelled",
           intro,
           rows,
-          note: "Under GoTrip’s current booking policy, customer-cancelled trips are not eligible for an advance refund. Contact support if you need help.",
+          note: "No advance payment was collected, so no refund is needed. A ₹200 cancellation fee applies only when a booking is cancelled within 2 hours.",
         }),
       }, "Customer booking cancellation email");
     }

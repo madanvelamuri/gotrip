@@ -2312,6 +2312,13 @@ input,textarea,select,[contenteditable="true"] { -webkit-user-select: text; user
 .dashboard-payment-validation { display:flex; align-items:flex-start; gap:8px; margin:9px 0 0; padding:10px 12px; color:#963b36; background:#fff1f0; border:1px solid #f0d0cc; border-radius:10px; font-size:12px; font-weight:650; line-height:1.45; animation:dashboard-payment-error-in .16s ease-out both; }
 .dashboard-payment-validation > span { display:grid; flex:0 0 17px; width:17px; height:17px; place-items:center; color:#fff; background:#bd514b; border-radius:50%; font-size:11px; font-weight:800; }
 @keyframes dashboard-payment-error-in { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
+.booking-otp-icon { display:grid; width:58px; height:58px; place-items:center; color:#236845; background:#edf6ed; border:1px solid #d9e9d8; border-radius:18px; }
+.booking-otp-copy { max-width:380px; margin:0; color:#45594a; font-size:14px; line-height:1.65; }
+.booking-otp-copy strong { color:#183d2a; overflow-wrap:anywhere; }
+.booking-otp-resend { padding:7px 10px; color:#216b47; background:transparent; border:0; border-radius:8px; font:inherit; font-size:12px; font-weight:750; cursor:pointer; }
+.booking-otp-resend:hover:not(:disabled) { background:#edf5ed; }
+.booking-otp-resend:disabled { color:#88968b; cursor:not-allowed; }
+.booking-otp-error { width:100%; box-sizing:border-box; text-align:left; }
 @media (max-width: 560px) {
   .dashboard-payment-toll-summary > div { flex-direction: column; gap: 5px; }
   .dashboard-vehicle-toll { padding: 9px 10px; }
