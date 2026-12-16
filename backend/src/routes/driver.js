@@ -82,6 +82,32 @@ router.get("/dashboard", ...driverAccess, async (req, res) => {
   }
 });
 
+router.get("/history", ...driverAccess, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT b.id, b.booking_reference, b.from_location, b.to_location,
+        b.travel_date, b.travel_time, b.vehicle_type, b.distance_km,
+        b.total_fare, b.status, b.driver_status, b.driver_cancel_request_status,
+        b.driver_cancel_request_reason, b.driver_payout_status,
+        b.created_at, b.driver_completed_at,
+        pv.refund_status, pv.refund_amount
+      FROM public.bookings b
+      LEFT JOIN LATERAL (
+        SELECT refund_status, refund_amount
+        FROM public.payment_verifications
+        WHERE booking_id = b.id
+        ORDER BY created_at DESC LIMIT 1
+      ) pv ON TRUE
+      WHERE b.assigned_driver_id = $1
+      ORDER BY b.travel_date DESC NULLS LAST, b.travel_time DESC NULLS LAST, b.created_at DESC
+    `, [req.user.id]);
+    return res.json(result.rows);
+  } catch (error) {
+    console.error("DRIVER BOOKING HISTORY ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to load your booking history." });
+  }
+});
+
 router.patch("/availability", ...driverAccess, async (req, res) => {
   if (typeof req.body?.online !== "boolean") return res.status(400).json({ message: "Choose online or offline." });
   try {

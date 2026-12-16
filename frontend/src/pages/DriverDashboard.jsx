@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CarFront, MapPin, Power, Star } from "lucide-react";
+import { Bell, BookOpen, CarFront, FileCheck2, LayoutDashboard, MapPin, Power, Settings, Star, Wallet } from "lucide-react";
 import API from "../services/api";
 import "./DriverDashboard.css";
 
@@ -20,6 +20,14 @@ function mapsUrl(ride) {
   return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=driving`;
 }
 
+function historyStatus(booking) {
+  if (booking.status === "cancelled" || booking.driver_status === "cancelled") return "Cancelled";
+  if (booking.status === "completed" || booking.driver_status === "completed") return "Completed";
+  if (booking.driver_status === "rejected") return "Declined";
+  if (booking.driver_status === "offered") return "New request";
+  return String(booking.driver_status || booking.status || "Upcoming").replaceAll("_", " ");
+}
+
 export default function DriverDashboard() {
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const [dashboard, setDashboard] = useState({ online: false, rides: [], today: { earnings: 0, trips: 0, rating: null }, weekEarnings: 0, monthEarnings: 0, pendingPayment: 0, vehicle: null });
@@ -33,6 +41,10 @@ export default function DriverDashboard() {
   const [checkpointDialog, setCheckpointDialog] = useState(null);
   const [stopReason, setStopReason] = useState("");
   const [reportingStop, setReportingStop] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [historyFilter, setHistoryFilter] = useState("all");
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [notifications, setNotifications] = useState([]);
 
   const loadDashboard = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -56,12 +68,39 @@ export default function DriverDashboard() {
     }
   }, []);
 
+  const loadHistory = useCallback(async () => {
+    try {
+      const response = await API.get("/driver/history");
+      setHistory(response.data || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not load your booking history.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  const loadNotifications = useCallback(async () => {
+    if (!user.id) return;
+    try {
+      const response = await API.get(`/bookings/notifications/${user.id}`);
+      setNotifications(response.data || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not load your notifications.");
+    }
+  }, [user.id]);
+
   useEffect(() => { loadDashboard(true); }, [loadDashboard]);
   useEffect(() => { loadDocuments(); }, [loadDocuments]);
+  useEffect(() => { loadHistory(); }, [loadHistory]);
+  useEffect(() => { loadNotifications(); }, [loadNotifications]);
   useEffect(() => {
     const timer = window.setInterval(() => loadDashboard(), 15000);
     return () => window.clearInterval(timer);
   }, [loadDashboard]);
+  useEffect(() => {
+    const timer = window.setInterval(() => { loadHistory(); loadNotifications(); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [loadHistory, loadNotifications]);
 
   async function updateAvailability() {
     const nextOnline = !dashboard.online;
@@ -91,7 +130,7 @@ export default function DriverDashboard() {
       setNotice(action === "accepted" ? "Ride accepted." : action === "rejected" ? "Ride request declined." : action === "arrived" ? "Arrival recorded." : action === "started" ? "Trip started." : action === "customer_not_found" ? "Support has been notified that the customer was not found." : `Trip completed. Fare: ${money(finalFare)}.`);
       setCheckpointDialog(null);
       setStopReason("");
-      await loadDashboard();
+      await Promise.all([loadDashboard(), loadHistory()]);
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Could not update this ride.");
     } finally {
@@ -153,9 +192,56 @@ export default function DriverDashboard() {
     }
   }
 
+  async function markNotificationRead(notificationId) {
+    try {
+      await API.patch(`/bookings/notifications/${notificationId}/read`);
+      setNotifications((current) => current.map((item) => item.id === notificationId ? { ...item, is_read: true } : item));
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not update this notification.");
+    }
+  }
+
+  function signOut() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.location.assign("/driver/signin");
+  }
+
+  const filteredHistory = history.filter((booking) => {
+    const status = historyStatus(booking).toLowerCase();
+    if (historyFilter === "completed") return status === "completed";
+    if (historyFilter === "cancelled") return status === "cancelled";
+    if (historyFilter === "upcoming") {
+      const date = String(booking.travel_date || "").slice(0, 10);
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+      const lastDay = new Date(`${today}T00:00:00Z`);
+      lastDay.setUTCDate(lastDay.getUTCDate() + 7);
+      const through = lastDay.toISOString().slice(0, 10);
+      return !["completed", "cancelled", "declined"].includes(status) && date >= today && date <= through;
+    }
+    return true;
+  });
+  const completedHistory = history.filter((booking) => historyStatus(booking).toLowerCase() === "completed");
+  const earningsFromHistory = completedHistory.reduce((sum, booking) => sum + Number(booking.total_fare || 0), 0);
+
   return (
     <main className="driver-shell">
-      <header className="driver-header">
+      <div className="driver-layout">
+        <aside className="driver-sidebar" aria-label="Driver navigation">
+          <a className="driver-sidebar-brand" href="#driver-overview"><span className="driver-brand-icon"><CarFront size={20} /></span><span><strong>GoTrip Driver</strong><small>Driver portal</small></span></a>
+          <nav>
+            <a href="#driver-overview"><LayoutDashboard size={17} />Dashboard</a>
+            <a href="#driver-rides"><BookOpen size={17} />My Rides</a>
+            <a href="#driver-earnings"><Wallet size={17} />Earnings</a>
+            <a href="#driver-documents"><FileCheck2 size={17} />Verification / Documents</a>
+            <a href="#driver-vehicle"><CarFront size={17} />My Vehicle / Fleet</a>
+            <a href="#driver-notifications"><Bell size={17} />Notifications / Alerts{notifications.some((item) => !item.is_read) && <i aria-label="Unread notifications" />}</a>
+            <a href="#driver-settings"><Settings size={17} />Settings</a>
+          </nav>
+          <p className="driver-sidebar-safety">Use this dashboard only when safely stopped.</p>
+        </aside>
+        <div className="driver-main">
+      <header id="driver-overview" className="driver-header">
         <div className="driver-brand"><span className="driver-brand-icon"><CarFront size={22} /></span><div><strong>GoTrip Driver</strong><small>{user.name ? `Hello, ${user.name}` : "Your driver dashboard"}</small><small className="driver-active-vehicle">{[dashboard.vehicle?.model, dashboard.vehicle?.registration, dashboard.vehicle?.category].filter(Boolean).length ? `GoTrip vehicle · ${[dashboard.vehicle?.model, dashboard.vehicle?.registration, dashboard.vehicle?.category].filter(Boolean).join(" · ")}` : "GoTrip fleet vehicle not assigned yet"}</small></div></div>
         <button type="button" className={`driver-online-toggle ${dashboard.online ? "is-online" : "is-offline"}`} onClick={updateAvailability} disabled={busy === "availability"}>
           <Power size={20} /> {busy === "availability" ? "Updating…" : dashboard.online ? "GO OFFLINE" : "GO ONLINE"}
@@ -173,7 +259,23 @@ export default function DriverDashboard() {
         <div className="driver-period-earnings"><span>This week: <strong>{loading ? "—" : money(dashboard.weekEarnings)}</strong></span><i aria-hidden="true">·</i><span>This month: <strong>{loading ? "—" : money(dashboard.monthEarnings)}</strong></span></div>
       </section>
 
-      <section className="driver-rides">
+      <section id="driver-earnings" className="driver-info-panel driver-earnings-panel">
+        <div><span>YOUR PAYMENTS</span><h2>Earnings</h2></div>
+        <div className="driver-earnings-summary">
+          <article><span>Today</span><strong>{money(dashboard.today.earnings)}</strong></article>
+          <article><span>This week</span><strong>{money(dashboard.weekEarnings)}</strong></article>
+          <article><span>This month</span><strong>{money(dashboard.monthEarnings)}</strong></article>
+          <article><span>Pending payment</span><strong>{money(dashboard.pendingPayment)}</strong></article>
+        </div>
+        <h3>Completed trips · {money(earningsFromHistory)} total</h3>
+        {completedHistory.length === 0 ? <p className="driver-empty">Completed trip earnings will appear here after your first trip.</p> : <div className="driver-history-list">{completedHistory.map((booking) => <article className="driver-history-item" key={booking.id}>
+          <div className="driver-history-item-top"><strong>{booking.booking_reference || `Booking #${booking.id}`}</strong><span className="driver-history-status">{booking.driver_payout_status === "paid" ? "Paid" : "Payment pending"}</span></div>
+          <p>{booking.from_location} <b>→</b> {booking.to_location}</p>
+          <div className="driver-history-meta"><span>{pickupLabel(booking.travel_date, booking.travel_time)}</span><strong>{money(booking.total_fare)}</strong></div>
+        </article>)}</div>}
+      </section>
+
+      <section id="driver-rides" className="driver-rides">
         <div className="driver-section-heading"><div><span>YOUR RIDES</span><h1>Today & tomorrow</h1></div><span className={`driver-status-chip ${dashboard.online ? "is-online" : "is-offline"}`}>{dashboard.online ? "ONLINE" : "OFFLINE"}</span></div>
         {loading && <p className="driver-empty">Loading your rides…</p>}
         {!loading && dashboard.rides.length === 0 && <p className="driver-empty">{dashboard.online ? "No assigned rides or new requests right now." : "You’re offline. Your assigned rides will appear here."}</p>}
@@ -209,6 +311,24 @@ export default function DriverDashboard() {
             {ride.driver_status === "customer_not_found" && <p className="driver-cancel-pending">GoTrip Support has been notified. Wait for support before leaving this pickup.</p>}
           </article>
         ))}
+        <section className="driver-history" aria-labelledby="driver-history-heading">
+          <div className="driver-history-heading"><div><span>YOUR BOOKINGS</span><h2 id="driver-history-heading">Ride history</h2></div><span>{history.length} total</span></div>
+          <div className="driver-history-filters" role="group" aria-label="Filter ride history">
+            {[["all", "All"], ["upcoming", "Upcoming · 7 days"], ["completed", "Completed"], ["cancelled", "Cancelled"]].map(([key, label]) => <button key={key} type="button" className={historyFilter === key ? "is-active" : ""} onClick={() => setHistoryFilter(key)}>{label}</button>)}
+          </div>
+          {historyLoading ? <p className="driver-empty">Loading your booking history…</p> : filteredHistory.length === 0 ? <p className="driver-empty">No {historyFilter === "all" ? "bookings" : `${historyFilter} bookings`} to show.</p> : <div className="driver-history-list">{filteredHistory.map((booking) => {
+            const status = historyStatus(booking);
+            return <article className="driver-history-item" key={booking.id}>
+              <div className="driver-history-item-top"><strong>{booking.booking_reference || `Booking #${booking.id}`}</strong><span className={`driver-history-status status-${status.toLowerCase().replaceAll(" ", "-")}`}>{status}</span></div>
+              <p>{booking.from_location} <b>→</b> {booking.to_location}</p>
+              <div className="driver-history-meta"><span>{pickupLabel(booking.travel_date, booking.travel_time)}</span><span>{booking.vehicle_type || "Vehicle"} · {Number(booking.distance_km || 0).toLocaleString("en-IN")} km</span><strong>{money(booking.total_fare)}</strong></div>
+              {(booking.driver_cancel_request_reason || booking.refund_status === "pending" || booking.refund_status === "processed") && <div className="driver-history-note">
+                {booking.driver_cancel_request_reason && <span>Cancellation reason: {booking.driver_cancel_request_reason}</span>}
+                {booking.refund_status && booking.refund_status !== "not_required" && <span>Refund: {booking.refund_status.replaceAll("_", " ")}{booking.refund_amount ? ` · ${money(booking.refund_amount)}` : ""}</span>}
+              </div>}
+            </article>;
+          })}</div>}
+        </section>
       </section>
       {checkpointDialog && <div className="driver-checkpoint-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !reportingStop) { setCheckpointDialog(null); setStopReason(""); } }}>
         <section className="driver-checkpoint-modal" role="dialog" aria-modal="true" aria-labelledby="driver-checkpoint-title">
@@ -228,7 +348,7 @@ export default function DriverDashboard() {
           <button type="button" className="driver-checkpoint-close" disabled={reportingStop} onClick={() => { setCheckpointDialog(null); setStopReason(""); }}>Go back</button>
         </section>
       </div>}
-      <section className="driver-documents">
+      <section id="driver-documents" className="driver-documents">
         <div className="driver-section-heading"><div><span>DRIVER VERIFICATION</span><h2>Your documents</h2></div></div>
         <p>Files are encrypted before storage and can only be accessed by you and GoTrip admins. Accepted formats: JPG, PNG, WebP, or PDF; up to 5 MB each.</p>
         <div className="driver-document-grid">{[
@@ -241,7 +361,23 @@ export default function DriverDashboard() {
           </label>;
         })}</div>
       </section>
+      <section id="driver-vehicle" className="driver-info-panel">
+        <div><span>GOTRIP FLEET</span><h2>My Vehicle</h2></div>
+        {dashboard.vehicle ? <div className="driver-vehicle-details"><strong>{dashboard.vehicle.model || "GoTrip vehicle"}</strong><span>{dashboard.vehicle.registration || "Registration not added"}</span><span>{dashboard.vehicle.category || "Category not set"}</span><small>Contact GoTrip Admin if this vehicle assignment needs to be changed.</small></div> : <p className="driver-empty">No GoTrip fleet vehicle is assigned to your account yet.</p>}
+      </section>
+      <section id="driver-notifications" className="driver-info-panel">
+        <div className="driver-history-heading"><div><span>UPDATES</span><h2>Notifications & Alerts</h2></div><button type="button" onClick={loadNotifications}>Refresh</button></div>
+        {notifications.length === 0 ? <p className="driver-empty">You’re all caught up. New ride requests and account updates will appear here.</p> : <div className="driver-notification-list">{notifications.map((notification) => <article key={notification.id} className={notification.is_read ? "is-read" : ""}><div><strong>{notification.title || "GoTrip update"}</strong><p>{notification.message}</p><small>{pickupLabel(String(notification.created_at || "").slice(0, 10), String(notification.created_at || "").slice(11, 16))}</small></div>{!notification.is_read && <button type="button" onClick={() => markNotificationRead(notification.id)}>Mark read</button>}</article>)}</div>}
+      </section>
+      <section id="driver-settings" className="driver-info-panel driver-settings-panel">
+        <div><span>ACCOUNT</span><h2>Settings</h2></div>
+        <p><strong>Profile:</strong> {user.name || "Driver"}{user.mobile || user.phone ? ` · ${user.mobile || user.phone}` : ""}{user.email ? ` · ${user.email}` : ""}</p>
+        <p>Use the Light / Dark mode button at the top of the page to change the dashboard appearance.</p>
+        <div className="driver-settings-actions"><a href="mailto:support@gotriptravel.in">Help / Contact Support</a><button type="button" onClick={signOut}>Log out</button></div>
+      </section>
       <footer className="driver-safety-note">Please use the dashboard only when safely stopped. Follow road rules and never interact with your phone while driving.</footer>
+        </div>
+      </div>
     </main>
   );
 }
