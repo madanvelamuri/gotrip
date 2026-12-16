@@ -159,6 +159,12 @@ router.patch("/bookings/:id/status", ...driverAccess, async (req, res) => {
     return res.json({ success: true, booking: result.rows[0], fare: nextStatus === "completed" ? Number(result.rows[0].total_fare || 0) : undefined });
   } catch (error) {
     console.error("DRIVER TRIP STATUS ERROR:", error.message);
+    if (error.code === "23514") {
+      return res.status(409).json({ message: "The database still has an older trip-status rule. Re-run 20261216_driver_privacy_documents.sql, then retry." });
+    }
+    if (error.code === "42703") {
+      return res.status(503).json({ message: "The driver database update is missing. Apply the latest driver migrations, then retry." });
+    }
     return res.status(500).json({ message: "Unable to update this trip." });
   }
 });
