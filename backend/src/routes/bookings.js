@@ -448,7 +448,7 @@ router.get("/my", authenticate, async (req, res) => {
 
     // 3. SUCCESS RESPONSE
 
-    return res.status(200).json(result.rows);
+    return res.status(200).json(result.rows.map(({ pickup_otp_hash, pickup_otp_attempts, ...booking }) => booking));
 
   } catch (error) {
     console.error("MY BOOKINGS ERROR:", error);
@@ -501,7 +501,9 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
     }
 
     const updatedResult = await client.query(
-      `UPDATE bookings SET status = 'cancelled' WHERE id = $1 RETURNING *`,
+      `UPDATE bookings
+       SET status = 'cancelled', pickup_otp_hash = NULL, pickup_otp_sent_at = NULL
+       WHERE id = $1 RETURNING *`,
       [booking.id]
     );
     const updatedBooking = updatedResult.rows[0];
@@ -558,7 +560,7 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Your booking has been cancelled. A confirmation email will be sent if email delivery is configured.",
-      booking: updatedBooking,
+      booking: (({ pickup_otp_hash, pickup_otp_attempts, ...safeBooking }) => safeBooking)(updatedBooking),
     });
   } catch (error) {
     if (client) {

@@ -8,6 +8,7 @@ import {
 import { getAppUrl, renderNoticeEmail, renderNoticeText, sendEmailSafely } from "../services/emailService.js";
 import { processExpiredBookings } from "../services/bookingLifecycleService.js";
 import { decryptDriverDocument } from "../services/driverDocumentsService.js";
+import { createPickupOtp } from "../services/pickupOtpService.js";
 
 const router = express.Router();
 
@@ -30,7 +31,12 @@ function formatRefundDate(value) {
   }).format(date);
 }
 
-async function notifyBookingCustomer(booking, { subject, title, intro, statusLabel, statusValue }) {
+function omitPickupOtpSecrets(booking) {
+  const { pickup_otp_hash, pickup_otp_attempts, ...safeBooking } = booking;
+  return safeBooking;
+}
+
+async function notifyBookingCustomer(booking, { subject, title, intro, statusLabel, statusValue, pickupOtp }) {
   try {
     const result = await pool.query("SELECT email, name FROM users WHERE id = $1", [booking.user_id]);
     const customer = result.rows[0];
@@ -40,8 +46,9 @@ async function notifyBookingCustomer(booking, { subject, title, intro, statusLab
       ...(statusLabel ? [{ label: statusLabel, value: statusValue }] : []),
       { label: "Route", value: `${booking.from_location} → ${booking.to_location}` },
       { label: "Pickup", value: booking.travel_date ? `${booking.travel_date}${booking.travel_time ? ` · ${String(booking.travel_time).slice(0, 5)}` : ""} (India time)` : "To be confirmed" },
+      ...(pickupOtp ? [{ label: "Pickup verification OTP", value: pickupOtp }] : []),
     ];
-    const greeting = `Hi ${customer.name || "traveller"}, ${intro}`;
+    const greeting = `Hi ${customer.name || "traveller"}, ${intro}${pickupOtp ? " Your pickup OTP is included below. Share it with your driver only when you are together at the pickup location." : ""}`;
     const actions = statusValue === "cancelled"
       ? [{ label: "Rebook Now", url: getAppUrl("dashboard") }]
       : statusValue === "completed"
@@ -236,7 +243,7 @@ router.patch("/bookings/:id/driver", ...adminAccess, async (req, res) => {
       RETURNING b.*
     `, [driverId, req.params.id]);
     if (!result.rows.length) return res.status(409).json({ message: "Only confirmed, unfinished bookings can be assigned to a driver." });
-    return res.json({ success: true, booking: result.rows[0] });
+    return res.json({ success: true, booking: omitPickupOtpSecrets(result.rows[0]) });
   } catch (error) {
     console.error("ADMIN DRIVER ASSIGNMENT ERROR:", error.message);
     return res.status(500).json({ message: "Unable to assign this booking." });
@@ -391,7 +398,7 @@ router.get("/bookings", ...adminAccess, async (req, res) => {
       `
     );
 
-    return res.status(200).json(result.rows);
+    return res.status(200).json(result.rows.map(omitPickupOtpSecrets));
 
   } catch (error) {
     console.error("ADMIN BOOKINGS ERROR:", error);
@@ -717,14 +724,20 @@ router.patch(
         });
       }
 
+      const pickupOtp = normalizedStatus === "confirmed" ? createPickupOtp() : null;
+
       const result = await pool.query(
         `
         UPDATE bookings
-        SET status = $1
-        WHERE id = $2
+        SET status = $1,
+            pickup_otp_hash = CASE WHEN $1 = 'confirmed' THEN $2 WHEN $1 = 'cancelled' THEN NULL ELSE pickup_otp_hash END,
+            pickup_otp_sent_at = CASE WHEN $1 = 'confirmed' THEN CURRENT_TIMESTAMP WHEN $1 = 'cancelled' THEN NULL ELSE pickup_otp_sent_at END,
+            pickup_otp_verified_at = CASE WHEN $1 IN ('confirmed', 'cancelled') THEN NULL ELSE pickup_otp_verified_at END,
+            pickup_otp_attempts = CASE WHEN $1 IN ('confirmed', 'cancelled') THEN 0 ELSE pickup_otp_attempts END
+        WHERE id = $3
         RETURNING *
         `,
-        [normalizedStatus, req.params.id]
+        [normalizedStatus, pickupOtp?.hash || null, req.params.id]
       );
 
       if (result.rows.length === 0) {
@@ -760,12 +773,13 @@ router.patch(
         intro: `Your booking reference ${booking.booking_reference} has been ${normalizedStatus} by GoTrip.`,
         statusLabel: "Booking status",
         statusValue: normalizedStatus,
+        pickupOtp: pickupOtp?.code,
       });
 
       return res.status(200).json({
         success: true,
         message: "Booking status updated successfully.",
-        booking,
+        booking: omitPickupOtpSecrets(booking),
       });
 
     } catch (error) {

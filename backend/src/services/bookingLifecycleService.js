@@ -13,6 +13,7 @@ export function processExpiredBookings() {
 async function processExpiredBookingsOnce() {
   const client = await pool.connect();
   let changed = [];
+  let paymentTrackingAvailable = true;
   try {
     await client.query("BEGIN");
     const pickupTimeColumn = await client.query(`
@@ -30,6 +31,25 @@ async function processExpiredBookingsOnce() {
     const pickupDeadline = pickupTimeColumn.rows[0]?.available
       ? "(b.travel_date + COALESCE(b.travel_time, TIME '23:59:59'))"
       : "(b.travel_date + TIME '23:59:59')";
+    const paymentTableCheck = await client.query(`
+      SELECT to_regclass('public.payment_verifications') IS NOT NULL AS available
+    `);
+    paymentTrackingAvailable = Boolean(paymentTableCheck.rows[0]?.available);
+    const paymentJoin = paymentTrackingAvailable
+      ? `LEFT JOIN LATERAL (
+          SELECT id, amount, status, transaction_ref
+          FROM public.payment_verifications
+          WHERE booking_id = t.id
+          ORDER BY created_at DESC, id DESC
+          LIMIT 1
+        ) pv ON TRUE`
+      : `LEFT JOIN LATERAL (
+          SELECT NULL::integer AS id, NULL::numeric AS amount,
+            NULL::text AS status, NULL::text AS transaction_ref
+        ) pv ON TRUE`;
+    if (!paymentTrackingAvailable) {
+      console.error("Payment tracking table public.payment_verifications is missing; lifecycle updates will continue without automatic refund tracking.");
+    }
     const result = await client.query(`
       WITH transitioned AS (
         UPDATE bookings b
@@ -50,29 +70,23 @@ async function processExpiredBookingsOnce() {
         pv.id AS payment_id, pv.amount AS payment_amount,
         pv.status AS payment_status, pv.transaction_ref
       FROM transitioned t
-      LEFT JOIN users u ON u.id = t.user_id
-      LEFT JOIN LATERAL (
-        SELECT id, amount, status, transaction_ref
-        FROM payment_verifications
-        WHERE booking_id = t.id
-        ORDER BY created_at DESC, id DESC
-        LIMIT 1
-      ) pv ON TRUE
+      LEFT JOIN public.users u ON u.id = t.user_id
+      ${paymentJoin}
     `);
     changed = result.rows;
 
-    let refundTrackingAvailable = true;
+    let refundTrackingColumnsAvailable = paymentTrackingAvailable;
     for (const booking of changed) {
       const wasPending = booking.status === "cancelled";
       let refundQueued = wasPending && booking.payment_id && ["pending", "verified"].includes(booking.payment_status);
       if (refundQueued) {
-        if (!refundTrackingAvailable) {
+        if (!refundTrackingColumnsAvailable) {
           refundQueued = false;
         } else {
           await client.query("SAVEPOINT refund_tracking");
           try {
             await client.query(`
-              UPDATE payment_verifications
+              UPDATE public.payment_verifications
               SET refund_status = 'pending',
                   refund_amount = amount,
                   refund_requested_at = COALESCE(refund_requested_at, CURRENT_TIMESTAMP)
@@ -83,7 +97,7 @@ async function processExpiredBookingsOnce() {
             await client.query("ROLLBACK TO SAVEPOINT refund_tracking");
             await client.query("RELEASE SAVEPOINT refund_tracking");
             if (error.code === "42703" && /refund_status|refund_amount|refund_requested_at/i.test(error.message || "")) {
-              refundTrackingAvailable = false;
+              refundTrackingColumnsAvailable = false;
               refundQueued = false;
               console.error("Refund tracking migration is missing; booking status was updated without queuing its refund.");
             } else {
@@ -93,7 +107,7 @@ async function processExpiredBookingsOnce() {
         }
       }
       const message = wasPending
-        ? `GoTrip cancelled booking ${booking.booking_reference} because its pickup time passed without confirmation.${refundQueued ? ` A full refund of ₹${Number(booking.payment_amount).toLocaleString("en-IN")} is queued for processing.` : " If a payment was deducted, please contact GoTrip support so we can check it."}`
+        ? `GoTrip cancelled booking ${booking.booking_reference} because its pickup time passed without confirmation.${refundQueued ? ` A full refund of ₹${Number(booking.payment_amount).toLocaleString("en-IN")} is queued for processing.` : !paymentTrackingAvailable ? " We could not check payment records for this booking. If a payment was deducted, please contact GoTrip Support so we can review it." : " If a payment was deducted, please contact GoTrip support so we can check it."}`
         : `Your trip ${booking.booking_reference} is marked completed. Thank you for travelling with GoTrip.`;
       await client.query(`
         INSERT INTO notifications (user_id, title, message, is_read, created_at)
@@ -124,6 +138,8 @@ async function processExpiredBookingsOnce() {
     const note = wasPending
       ? (booking.refund_queued
           ? "We’ve queued a full refund of your submitted advance to the original UPI payment. Our billing team must complete the UPI transfer; we’ll email you when it has been processed. We’re sorry for the inconvenience and appreciate your understanding."
+          : !paymentTrackingAvailable
+            ? "We could not check the payment records for this booking. If any payment was deducted, please contact GoTrip Support so we can review it promptly. We’re sorry for the inconvenience."
           : Number(booking.payment_amount || 0) > 0
             ? "A payment is recorded for this booking, but we could not queue its refund automatically. Please contact GoTrip Support so we can review it promptly. We’re sorry for the inconvenience."
             : "No payment was collected for this booking, so no refund is due. If you believe a payment was taken, please contact GoTrip Support and we’ll check it promptly.")

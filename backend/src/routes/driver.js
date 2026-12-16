@@ -3,6 +3,8 @@ import pool from "../db.js";
 import { authenticate, authorizeDriver } from "../middleware/auth.js";
 import { encryptDriverDocument } from "../services/driverDocumentsService.js";
 import { renderNoticeEmail, renderNoticeText, sendEmailSafely } from "../services/emailService.js";
+import { hashPickupOtp } from "../services/pickupOtpService.js";
+import { timingSafeEqual } from "node:crypto";
 
 const router = express.Router();
 const driverAccess = [authenticate, authorizeDriver];
@@ -34,10 +36,10 @@ router.get("/dashboard", ...driverAccess, async (req, res) => {
         FROM public.bookings b
         LEFT JOIN public.users u ON b.user_id = u.id
         WHERE b.assigned_driver_id = $1
-          AND b.driver_status IN ('offered', 'accepted', 'arrived', 'started', 'customer_not_found')
+          AND b.driver_status IN ('offered', 'accepted', 'arrived', 'started', 'dropoff_arrived', 'customer_not_found')
           AND b.travel_date BETWEEN (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
             AND (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date + 1
-      ORDER BY CASE b.driver_status WHEN 'started' THEN 0 WHEN 'arrived' THEN 1 WHEN 'accepted' THEN 2 ELSE 3 END,
+      ORDER BY CASE b.driver_status WHEN 'started' THEN 0 WHEN 'dropoff_arrived' THEN 1 WHEN 'arrived' THEN 2 WHEN 'accepted' THEN 3 ELSE 4 END,
           b.travel_date ASC, b.travel_time ASC
       `, [req.user.id]),
       pool.query(`
@@ -89,6 +91,7 @@ router.get("/history", ...driverAccess, async (req, res) => {
         b.travel_date, b.travel_time, b.vehicle_type, b.distance_km,
         b.total_fare, b.status, b.driver_status, b.driver_cancel_request_status,
         b.driver_cancel_request_reason, b.driver_payout_status,
+        b.driver_payment_method, b.driver_customer_rating,
         b.created_at, b.driver_completed_at,
         pv.refund_status, pv.refund_amount
       FROM public.bookings b
@@ -137,33 +140,101 @@ router.patch("/bookings/:id/decision", ...driverAccess, async (req, res) => {
   }
 });
 
+router.post("/bookings/:id/pickup-otp/verify", ...driverAccess, async (req, res) => {
+  const code = String(req.body?.otp || "").trim();
+  if (!/^\d{6}$/.test(code)) return res.status(400).json({ message: "Enter the customer’s 6-digit pickup OTP." });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const result = await client.query(`
+      SELECT pickup_otp_hash, pickup_otp_attempts
+      FROM public.bookings
+      WHERE id = $1 AND assigned_driver_id = $2
+        AND driver_status = 'arrived' AND status = 'confirmed'
+      FOR UPDATE
+    `, [req.params.id, req.user.id]);
+    const booking = result.rows[0];
+    if (!booking) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "Pickup verification is only available after you mark that you have reached the pickup point." });
+    }
+    if (!booking.pickup_otp_hash) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "Pickup OTP is not available. Ask GoTrip Support to resend the booking confirmation." });
+    }
+    if (Number(booking.pickup_otp_attempts || 0) >= 5) {
+      await client.query("ROLLBACK");
+      return res.status(429).json({ message: "Too many incorrect attempts. Contact GoTrip Support to verify this pickup." });
+    }
+    const suppliedHash = Buffer.from(hashPickupOtp(code), "hex");
+    const storedHash = Buffer.from(booking.pickup_otp_hash, "hex");
+    if (suppliedHash.length !== storedHash.length || !timingSafeEqual(suppliedHash, storedHash)) {
+      await client.query("UPDATE public.bookings SET pickup_otp_attempts = pickup_otp_attempts + 1 WHERE id = $1", [req.params.id]);
+      await client.query("COMMIT");
+      return res.status(400).json({ message: "That pickup OTP is incorrect. Please check with the customer and try again." });
+    }
+    const updated = await client.query(`
+      UPDATE public.bookings
+      SET driver_status = 'started', pickup_otp_verified_at = CURRENT_TIMESTAMP
+      WHERE id = $1 AND assigned_driver_id = $2 AND driver_status = 'arrived'
+      RETURNING id, booking_reference, driver_status
+    `, [req.params.id, req.user.id]);
+    await client.query("COMMIT");
+    return res.json({ success: true, booking: updated.rows[0], message: "Pickup OTP verified. The trip has started." });
+  } catch (error) {
+    if (client) { try { await client.query("ROLLBACK"); } catch {} }
+    console.error("DRIVER PICKUP OTP VERIFICATION ERROR:", error.message);
+    if (error.code === "42703") return res.status(503).json({ message: "Pickup verification is not set up yet. Apply the driver trip verification migration." });
+    return res.status(500).json({ message: "Unable to verify the pickup OTP." });
+  } finally {
+    client?.release();
+  }
+});
+
 router.patch("/bookings/:id/status", ...driverAccess, async (req, res) => {
   const nextStatus = String(req.body?.status || "").toLowerCase();
-  if (!["arrived", "started", "completed", "customer_not_found"].includes(nextStatus)) {
+  if (!["arrived", "dropoff_arrived", "completed", "customer_not_found"].includes(nextStatus)) {
     return res.status(400).json({ message: "Choose a valid trip update." });
   }
   const allowedFrom = {
     arrived: "accepted",
-    started: "arrived",
-    completed: "started",
+    dropoff_arrived: "started",
+    completed: "dropoff_arrived",
     customer_not_found: "arrived",
   };
+  const paymentMethod = String(req.body?.paymentMethod || "").toLowerCase();
+  const customerRating = Number(req.body?.customerRating);
+  if (nextStatus === "completed" && !["cash", "upi"].includes(paymentMethod)) {
+    return res.status(400).json({ message: "Choose whether the fare was collected by cash or UPI." });
+  }
+  if (nextStatus === "completed" && (!Number.isInteger(customerRating) || customerRating < 1 || customerRating > 5)) {
+    return res.status(400).json({ message: "Rate the customer from 1 to 5 stars before completing the trip." });
+  }
+  let client;
   try {
-    const result = await pool.query(`
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const result = await client.query(`
       UPDATE public.bookings
       SET driver_status = $1,
           status = CASE WHEN $1 = 'completed' THEN 'completed' ELSE status END,
           driver_completed_at = CASE WHEN $1 = 'completed' THEN CURRENT_TIMESTAMP ELSE driver_completed_at END,
-          driver_payout_status = CASE WHEN $1 = 'completed' THEN 'pending' ELSE driver_payout_status END
+          driver_payout_status = CASE WHEN $1 = 'completed' THEN 'pending' ELSE driver_payout_status END,
+          driver_payment_method = CASE WHEN $1 = 'completed' THEN $5 ELSE driver_payment_method END,
+          driver_customer_rating = CASE WHEN $1 = 'completed' THEN $6 ELSE driver_customer_rating END
       WHERE id = $2 AND assigned_driver_id = $4
         AND driver_status = $3 AND status = 'confirmed'
       RETURNING id, booking_reference, total_fare, driver_status
-    `, [nextStatus, req.params.id, allowedFrom[nextStatus], req.user.id]);
-    if (!result.rows.length) return res.status(409).json({ message: "That trip update is not available in the current trip stage." });
+    `, [nextStatus, req.params.id, allowedFrom[nextStatus], req.user.id, paymentMethod || null, Number.isInteger(customerRating) ? customerRating : null]);
+    if (!result.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "That trip update is not available in the current trip stage." });
+    }
 
     if (nextStatus === "customer_not_found") {
       const booking = result.rows[0];
-      const ticket = await pool.query(`
+      const ticket = await client.query(`
         INSERT INTO public.support_tickets (user_id, booking_reference, subject, message, status)
         VALUES ($1, $2, 'Driver report: customer not found', $3, 'open')
         RETURNING id
@@ -182,25 +253,19 @@ router.patch("/bookings/:id/status", ...driverAccess, async (req, res) => {
         }, "Driver customer-not-found alert");
       }
     }
+    await client.query("COMMIT");
     return res.json({ success: true, booking: result.rows[0], fare: nextStatus === "completed" ? Number(result.rows[0].total_fare || 0) : undefined });
   } catch (error) {
-    // Include PostgreSQL's diagnostic fields in Render logs so schema/constraint
-    // mismatches can be fixed from the real cause instead of a generic 500.
+    if (client) { try { await client.query("ROLLBACK"); } catch {} }
     console.error("DRIVER TRIP STATUS ERROR:", {
-      code: error.code,
-      message: error.message,
-      constraint: error.constraint,
-      detail: error.detail,
-      table: error.table,
-      column: error.column,
+      code: error.code, message: error.message, constraint: error.constraint,
+      detail: error.detail, table: error.table, column: error.column,
     });
-    if (error.code === "23514") {
-      return res.status(409).json({ message: "The database still has an older trip-status rule. Re-run 20261216_driver_privacy_documents.sql, then retry." });
-    }
-    if (error.code === "42703") {
-      return res.status(503).json({ message: "The driver database update is missing. Apply the latest driver migrations, then retry." });
-    }
+    if (error.code === "23514") return res.status(409).json({ message: "The database still has an older trip-status rule. Apply 20261216_driver_trip_verification.sql, then retry." });
+    if (error.code === "42703") return res.status(503).json({ message: "The driver trip verification migration is missing. Apply 20261216_driver_trip_verification.sql, then retry." });
     return res.status(500).json({ message: "Unable to update this trip." });
+  } finally {
+    client?.release();
   }
 });
 

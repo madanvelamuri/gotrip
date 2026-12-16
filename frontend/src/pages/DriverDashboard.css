@@ -109,6 +109,24 @@
 .driver-action-navigation { background: #2259b7; }
 .driver-ride-actions > :only-child { grid-column: 1 / -1; }
 .driver-ride-actions button:disabled { opacity: .65; }
+.driver-ride-actions > .driver-inline-flow, .driver-ride-actions > .driver-stop-report-button { grid-column: 1 / -1; }
+.driver-inline-flow { display: grid; gap: 10px; padding: 13px; border: 1px solid var(--driver-border); border-radius: 13px; background: #f7faf7; }
+.driver-inline-flow > p { margin: 0; color: var(--driver-muted); font-size: 12px; line-height: 1.45; }
+.driver-inline-flow > strong { color: var(--driver-ink); font-size: 15px; }
+.driver-inline-flow > label, .driver-inline-flow legend { color: var(--driver-ink); font-size: 12px; font-weight: 800; }
+.driver-inline-flow fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.driver-inline-flow legend { margin-bottom: 6px; }
+.driver-otp-form { display: grid; grid-template-columns: minmax(100px, .55fr) minmax(0, 1fr); gap: 8px; }
+.driver-otp-form input { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid var(--driver-border); border-radius: 10px; color: var(--driver-ink); background: #fff; font: inherit; font-size: 17px; font-weight: 800; letter-spacing: .15em; text-align: center; }
+.driver-otp-form .driver-action-primary, .driver-trip-wrapup .driver-action-primary { min-height: 48px; padding: 10px; border: 0; border-radius: 10px; color: #fff; background: #15764f; font: inherit; font-size: 12px; font-weight: 850; cursor: pointer; }
+.driver-payment-choice { display: flex; gap: 8px; }
+.driver-payment-choice button { min-height: 40px !important; flex: 1; padding: 8px 12px !important; border: 1px solid var(--driver-border) !important; border-radius: 9px !important; color: var(--driver-ink) !important; background: #fff !important; font: inherit !important; font-size: 12px !important; font-weight: 800 !important; cursor: pointer; }
+.driver-payment-choice button.is-selected { color: #fff !important; border-color: #15764f !important; background: #15764f !important; }
+.driver-customer-rating { display: flex; gap: 6px; }
+.driver-customer-rating button { display: grid; width: 42px; min-height: 42px !important; place-items: center; padding: 0 !important; border: 1px solid var(--driver-border) !important; border-radius: 9px !important; color: #7e8b82 !important; background: #fff !important; font-size: 23px !important; cursor: pointer; }
+.driver-customer-rating button.is-selected { color: #b77a06 !important; border-color: #e6c16a !important; background: #fff8e5 !important; }
+.driver-wrapup-fare { color: var(--driver-green); font-size: 13px; font-weight: 850; }
+.driver-stop-report-button { justify-self: start; padding: 7px 0; border: 0; color: #a33b2f; background: transparent; font: inherit; font-size: 11px; font-weight: 750; text-align: left; cursor: pointer; }
 .driver-customer-name, .driver-phone-privacy, .driver-cancel-pending { margin: 12px 0 0; color: var(--driver-muted); font-size: 13px; line-height: 1.45; }
 .driver-customer-name strong { color: var(--driver-ink); }
 .driver-customer-phone { display: inline-flex; margin-top: 8px; color: #175db7; font-size: 15px; font-weight: 800; text-decoration: none; }
@@ -260,6 +278,9 @@ html[data-theme="dark"] .driver-document-item { border-color: #334438; }
 html[data-theme="dark"] .driver-cancel-request textarea { color: #e3ebe4; background: #101813; border-color: #415448; }
 html[data-theme="dark"] .driver-cancel-pending { color: #ffe7ae; background: #342b16; border-color: #79602c; }
 html[data-theme="dark"] .driver-checkpoint-modal { --driver-ink: #e5ece6; --driver-muted: #aab8ac; --driver-green: #55bb84; color: var(--driver-ink); background: #18231c; border-color: #334438; }
+html[data-theme="dark"] .driver-inline-flow { background: #101813; border-color: #334438; }
+html[data-theme="dark"] .driver-otp-form input, html[data-theme="dark"] .driver-payment-choice button, html[data-theme="dark"] .driver-customer-rating button { color: #e3ebe4; background: #18231c; border-color: #415448; }
+html[data-theme="dark"] .driver-payment-choice button.is-selected { color: #fff; background: #23754d; border-color: #23754d; }
 html[data-theme="dark"] .driver-stop-reason { background: #101813; border-color: #334438; }
 html[data-theme="dark"] .driver-stop-reason textarea { color: #e3ebe4; background: #101813; border-color: #415448; }
 html[data-theme="dark"] .driver-status-chip.is-offline { color: #d0dbd1; background: #25352b; }
