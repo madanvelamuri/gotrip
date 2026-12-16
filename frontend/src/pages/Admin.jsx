@@ -27,6 +27,7 @@ export default function Admin() {
   const [refundFilter, setRefundFilter] = useState("all");
 
   const [selectedBooking, setSelectedBooking] = useState(null);
+  const [confirmingBooking, setConfirmingBooking] = useState(false);
   const [paymentProof, setPaymentProof] = useState(null);
   const [loadingProof, setLoadingProof] = useState(false);
   const [refundReference, setRefundReference] = useState("");
@@ -212,6 +213,22 @@ export default function Admin() {
       await loadBookings();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to update booking status");
+    }
+  };
+
+  const confirmBookingForDriver = async (bookingId) => {
+    setConfirmingBooking(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await API.patch(`/admin/bookings/${bookingId}/status`, { status: "confirmed" });
+      setSelectedBooking((current) => current?.id === bookingId ? { ...current, ...response.data?.booking, status: "confirmed" } : current);
+      setMessage("Booking confirmed. Choose a driver and send the ride request below.");
+      await loadBookings();
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to confirm this booking.");
+    } finally {
+      setConfirmingBooking(false);
     }
   };
 
@@ -1298,12 +1315,16 @@ export default function Admin() {
                 <button type="button" className="viewButton" style={styles.viewButton} disabled={selectedBooking.status !== "confirmed" || !selectedDriverId} onClick={() => assignDriver(selectedBooking.id)}>
                   Send ride request
                 </button>
+                {selectedBooking.status === "pending" && <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "9px", marginTop: "9px" }}>
+                  <span style={{ color: "#6b5424", fontSize: "12px" }}>This booking is pending. Confirm it before assigning a driver.</span>
+                  <button type="button" className="viewButton" style={styles.viewButton} disabled={confirmingBooking} onClick={() => confirmBookingForDriver(selectedBooking.id)}>{confirmingBooking ? "Confirming…" : "Confirm booking"}</button>
+                </div>}
                 {selectedDriverId && (() => {
                   const selectedDriver = drivers.find((driver) => String(driver.id) === String(selectedDriverId));
                   const fleetLabel = [selectedDriver?.driver_vehicle_model, selectedDriver?.driver_vehicle_registration, selectedDriver?.driver_vehicle_category].filter(Boolean).join(" · ");
                   return <small style={{ display: "block", marginTop: "9px", color: "#456453" }}>GoTrip fleet vehicle: {fleetLabel || "None assigned. Assign one in Fleet management."}</small>;
                 })()}
-                {selectedBooking.status !== "confirmed" && <small style={{ display: "block", marginTop: "6px", color: "#64748b" }}>Confirm this booking before assigning a driver.</small>}
+                {selectedBooking.status !== "confirmed" && selectedBooking.status !== "pending" && <small style={{ display: "block", marginTop: "6px", color: "#64748b" }}>Only a confirmed booking can be assigned.</small>}
               </div>
 
               {selectedDriverId && <div style={{ marginBottom: "14px", padding: "12px 14px", borderRadius: "10px", border: "1px solid #dbe8df", background: "#f8fbf8" }}>
