@@ -28,6 +28,8 @@ export default function Admin() {
 
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [confirmingBooking, setConfirmingBooking] = useState(false);
+  const [cancellationReviewBusy, setCancellationReviewBusy] = useState("");
+  const [cancellationReviewError, setCancellationReviewError] = useState("");
   const [paymentProof, setPaymentProof] = useState(null);
   const [loadingProof, setLoadingProof] = useState(false);
   const [refundReference, setRefundReference] = useState("");
@@ -315,17 +317,21 @@ export default function Admin() {
   };
 
   const reviewDriverCancellation = async (bookingId, decision) => {
+    setCancellationReviewBusy(decision);
+    setCancellationReviewError("");
     try {
-      await API.patch(`/admin/bookings/${bookingId}/driver-cancellation`, { decision });
+      const response = await API.patch(`/admin/bookings/${bookingId}/driver-cancellation`, { decision });
       setSelectedBooking((prev) => prev?.id === bookingId ? {
         ...prev,
         driver_cancel_request_status: decision,
         ...(decision === "approved" ? { status: "cancelled", driver_status: "cancelled" } : {}),
       } : prev);
-      setSuccessModalMessage(decision === "approved" ? "Driver cancellation approved. The booking is cancelled; review any pending customer refund." : "Driver cancellation request declined.");
+      setSuccessModalMessage(response.data?.message || (decision === "approved" ? "Driver cancellation approved. The booking is cancelled; review any pending customer refund." : "Driver cancellation request declined."));
       await loadBookings();
     } catch (err) {
-      setError(err.response?.data?.message || "Unable to review this cancellation request.");
+      setCancellationReviewError(err.response?.data?.message || "Unable to review this cancellation request. Please refresh and try again.");
+    } finally {
+      setCancellationReviewBusy("");
     }
   };
 
@@ -1342,9 +1348,10 @@ export default function Admin() {
               {selectedBooking.driver_cancel_request_status === "pending" && <div style={{ marginBottom: "14px", padding: "12px 14px", borderRadius: "10px", border: "1px solid #edc878", background: "#fff8e7" }}>
                 <strong style={{ display: "block", color: "#724c09", fontSize: "13px" }}>Driver cancellation request · awaiting review</strong>
                 <p style={{ margin: "7px 0 10px", color: "#523d17", fontSize: "13px", lineHeight: 1.45 }}>{selectedBooking.driver_cancel_request_reason || "No reason supplied."}</p>
+                {cancellationReviewError && <p role="alert" style={{ margin: "0 0 10px", color: "#9b1c1c", fontSize: "12px", lineHeight: 1.45 }}>{cancellationReviewError}</p>}
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                  <button type="button" className="viewButton" style={styles.viewButton} onClick={() => reviewDriverCancellation(selectedBooking.id, "approved")}>Approve cancellation</button>
-                  <button type="button" className="viewButton" style={styles.viewButton} onClick={() => reviewDriverCancellation(selectedBooking.id, "rejected")}>Decline request</button>
+                  <button type="button" className="viewButton" style={styles.viewButton} disabled={Boolean(cancellationReviewBusy)} onClick={() => reviewDriverCancellation(selectedBooking.id, "approved")}>{cancellationReviewBusy === "approved" ? "Approving…" : "Approve cancellation"}</button>
+                  <button type="button" className="viewButton" style={styles.viewButton} disabled={Boolean(cancellationReviewBusy)} onClick={() => reviewDriverCancellation(selectedBooking.id, "rejected")}>{cancellationReviewBusy === "rejected" ? "Declining…" : "Decline request"}</button>
                 </div>
               </div>}
 

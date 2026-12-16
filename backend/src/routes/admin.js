@@ -292,7 +292,16 @@ router.patch("/bookings/:id/driver-cancellation", ...adminAccess, async (req, re
     return res.json({ success: true, booking, decision });
   } catch (error) {
     if (client) { try { await client.query("ROLLBACK"); } catch {} }
-    console.error("ADMIN DRIVER CANCELLATION REVIEW ERROR:", error.message);
+    console.error("ADMIN DRIVER CANCELLATION REVIEW ERROR:", {
+      code: error.code,
+      message: error.message,
+      constraint: error.constraint,
+      detail: error.detail,
+      table: error.table,
+      column: error.column,
+    });
+    if (error.code === "23514") return res.status(409).json({ message: "The database is missing the latest driver cancellation status rule. Apply 20261216_driver_privacy_documents.sql, then retry." });
+    if (error.code === "42703") return res.status(503).json({ message: "The database is missing refund or driver-cancellation fields. Apply the latest booking and refund migrations, then retry." });
     return res.status(500).json({ message: "Unable to review the driver cancellation request." });
   } finally { client?.release(); }
 });
