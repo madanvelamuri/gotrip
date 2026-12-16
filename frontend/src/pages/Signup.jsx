@@ -45,7 +45,7 @@ export default function SignUp({ signupRole = "customer" }) {
     setError("");
     setSuccess("");
 
-    if (!form.name || !form.email || !form.mobile || !form.password || !form.confirmPassword || (signupRole === "admin" && !form.inviteCode)) {
+    if (!form.name || !form.email || !form.mobile || !form.password || !form.confirmPassword) {
       setError("Please fill in your name, email, mobile number, and password.");
       return;
     }
