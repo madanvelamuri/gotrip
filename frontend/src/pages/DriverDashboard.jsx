@@ -45,6 +45,7 @@ export default function DriverDashboard() {
   const [historyFilter, setHistoryFilter] = useState("all");
   const [historyLoading, setHistoryLoading] = useState(true);
   const [notifications, setNotifications] = useState([]);
+  const [activePage, setActivePage] = useState("dashboard");
 
   const loadDashboard = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -228,15 +229,15 @@ export default function DriverDashboard() {
     <main className="driver-shell">
       <div className="driver-layout">
         <aside className="driver-sidebar" aria-label="Driver navigation">
-          <a className="driver-sidebar-brand" href="#driver-overview"><span className="driver-brand-icon"><CarFront size={20} /></span><span><strong>GoTrip Driver</strong><small>Driver portal</small></span></a>
+          <div className="driver-sidebar-brand"><span className="driver-brand-icon"><CarFront size={20} /></span><span><strong>GoTrip Driver</strong><small>Driver portal</small></span></div>
           <nav>
-            <a href="#driver-overview"><LayoutDashboard size={17} />Dashboard</a>
-            <a href="#driver-rides"><BookOpen size={17} />My Rides</a>
-            <a href="#driver-earnings"><Wallet size={17} />Earnings</a>
-            <a href="#driver-documents"><FileCheck2 size={17} />Verification / Documents</a>
-            <a href="#driver-vehicle"><CarFront size={17} />My Vehicle / Fleet</a>
-            <a href="#driver-notifications"><Bell size={17} />Notifications / Alerts{notifications.some((item) => !item.is_read) && <i aria-label="Unread notifications" />}</a>
-            <a href="#driver-settings"><Settings size={17} />Settings</a>
+            <button type="button" className={activePage === "dashboard" ? "is-active" : ""} onClick={() => setActivePage("dashboard")}><LayoutDashboard size={17} />Dashboard</button>
+            <button type="button" className={activePage === "rides" ? "is-active" : ""} onClick={() => setActivePage("rides")}><BookOpen size={17} />My Rides</button>
+            <button type="button" className={activePage === "earnings" ? "is-active" : ""} onClick={() => setActivePage("earnings")}><Wallet size={17} />Earnings</button>
+            <button type="button" className={activePage === "documents" ? "is-active" : ""} onClick={() => setActivePage("documents")}><FileCheck2 size={17} />Verification / Documents</button>
+            <button type="button" className={activePage === "vehicle" ? "is-active" : ""} onClick={() => setActivePage("vehicle")}><CarFront size={17} />My Vehicle / Fleet</button>
+            <button type="button" className={activePage === "notifications" ? "is-active" : ""} onClick={() => setActivePage("notifications")}><Bell size={17} />Notifications / Alerts{notifications.some((item) => !item.is_read) && <i aria-label="Unread notifications" />}</button>
+            <button type="button" className={activePage === "settings" ? "is-active" : ""} onClick={() => setActivePage("settings")}><Settings size={17} />Settings</button>
           </nav>
           <p className="driver-sidebar-safety">Use this dashboard only when safely stopped.</p>
         </aside>
@@ -251,15 +252,15 @@ export default function DriverDashboard() {
       {error && <div className="driver-alert is-error" role="alert">{error}</div>}
       {notice && <div className="driver-alert is-notice" role="status">{notice}</div>}
 
-      <section className="driver-earnings" aria-label="Today's earnings">
+      {activePage === "dashboard" && <section className="driver-earnings" aria-label="Today's earnings">
         <div><span>TODAY’S EARNINGS</span><strong>{loading ? "—" : money(dashboard.today.earnings)}</strong></div>
         <div><span>TODAY’S TRIPS</span><strong>{loading ? "—" : dashboard.today.trips}</strong></div>
         <div><span>PENDING PAYMENT</span><strong>{loading ? "—" : money(dashboard.pendingPayment)}</strong></div>
         <div><span>RATING</span><strong>{dashboard.today.rating ? <>{dashboard.today.rating} <Star size={17} fill="currentColor" /></> : <><Star size={16} fill="currentColor" /> New Driver</>}</strong></div>
         <div className="driver-period-earnings"><span>This week: <strong>{loading ? "—" : money(dashboard.weekEarnings)}</strong></span><i aria-hidden="true">·</i><span>This month: <strong>{loading ? "—" : money(dashboard.monthEarnings)}</strong></span></div>
-      </section>
+      </section>}
 
-      <section id="driver-earnings" className="driver-info-panel driver-earnings-panel">
+      {activePage === "earnings" && <section id="driver-earnings" className="driver-info-panel driver-earnings-panel">
         <div><span>YOUR PAYMENTS</span><h2>Earnings</h2></div>
         <div className="driver-earnings-summary">
           <article><span>Today</span><strong>{money(dashboard.today.earnings)}</strong></article>
@@ -273,9 +274,9 @@ export default function DriverDashboard() {
           <p>{booking.from_location} <b>→</b> {booking.to_location}</p>
           <div className="driver-history-meta"><span>{pickupLabel(booking.travel_date, booking.travel_time)}</span><strong>{money(booking.total_fare)}</strong></div>
         </article>)}</div>}
-      </section>
+      </section>}
 
-      <section id="driver-rides" className="driver-rides">
+      {activePage === "rides" && <section id="driver-rides" className="driver-rides">
         <div className="driver-section-heading"><div><span>YOUR RIDES</span><h1>Today & tomorrow</h1></div><span className={`driver-status-chip ${dashboard.online ? "is-online" : "is-offline"}`}>{dashboard.online ? "ONLINE" : "OFFLINE"}</span></div>
         {loading && <p className="driver-empty">Loading your rides…</p>}
         {!loading && dashboard.rides.length === 0 && <p className="driver-empty">{dashboard.online ? "No assigned rides or new requests right now." : "You’re offline. Your assigned rides will appear here."}</p>}
@@ -329,7 +330,7 @@ export default function DriverDashboard() {
             </article>;
           })}</div>}
         </section>
-      </section>
+      </section>}
       {checkpointDialog && <div className="driver-checkpoint-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !reportingStop) { setCheckpointDialog(null); setStopReason(""); } }}>
         <section className="driver-checkpoint-modal" role="dialog" aria-modal="true" aria-labelledby="driver-checkpoint-title">
           <span className="driver-checkpoint-eyebrow">TRIP CHECKPOINT</span>
@@ -348,7 +349,7 @@ export default function DriverDashboard() {
           <button type="button" className="driver-checkpoint-close" disabled={reportingStop} onClick={() => { setCheckpointDialog(null); setStopReason(""); }}>Go back</button>
         </section>
       </div>}
-      <section id="driver-documents" className="driver-documents">
+      {activePage === "documents" && <section id="driver-documents" className="driver-documents">
         <div className="driver-section-heading"><div><span>DRIVER VERIFICATION</span><h2>Your documents</h2></div></div>
         <p>Files are encrypted before storage and can only be accessed by you and GoTrip admins. Accepted formats: JPG, PNG, WebP, or PDF; up to 5 MB each.</p>
         <div className="driver-document-grid">{[
@@ -360,21 +361,21 @@ export default function DriverDashboard() {
             <span className="driver-document-pick">{uploadingDocument === type ? "Uploading…" : existing ? "Replace" : "Upload"}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={Boolean(uploadingDocument)} onChange={(event) => { uploadDocument(type, event.target.files?.[0]); event.target.value = ""; }} /></span>
           </label>;
         })}</div>
-      </section>
-      <section id="driver-vehicle" className="driver-info-panel">
+      </section>}
+      {activePage === "vehicle" && <section id="driver-vehicle" className="driver-info-panel">
         <div><span>GOTRIP FLEET</span><h2>My Vehicle</h2></div>
         {dashboard.vehicle ? <div className="driver-vehicle-details"><strong>{dashboard.vehicle.model || "GoTrip vehicle"}</strong><span>{dashboard.vehicle.registration || "Registration not added"}</span><span>{dashboard.vehicle.category || "Category not set"}</span><small>Contact GoTrip Admin if this vehicle assignment needs to be changed.</small></div> : <p className="driver-empty">No GoTrip fleet vehicle is assigned to your account yet.</p>}
-      </section>
-      <section id="driver-notifications" className="driver-info-panel">
+      </section>}
+      {activePage === "notifications" && <section id="driver-notifications" className="driver-info-panel">
         <div className="driver-history-heading"><div><span>UPDATES</span><h2>Notifications & Alerts</h2></div><button type="button" onClick={loadNotifications}>Refresh</button></div>
         {notifications.length === 0 ? <p className="driver-empty">You’re all caught up. New ride requests and account updates will appear here.</p> : <div className="driver-notification-list">{notifications.map((notification) => <article key={notification.id} className={notification.is_read ? "is-read" : ""}><div><strong>{notification.title || "GoTrip update"}</strong><p>{notification.message}</p><small>{pickupLabel(String(notification.created_at || "").slice(0, 10), String(notification.created_at || "").slice(11, 16))}</small></div>{!notification.is_read && <button type="button" onClick={() => markNotificationRead(notification.id)}>Mark read</button>}</article>)}</div>}
-      </section>
-      <section id="driver-settings" className="driver-info-panel driver-settings-panel">
+      </section>}
+      {activePage === "settings" && <section id="driver-settings" className="driver-info-panel driver-settings-panel">
         <div><span>ACCOUNT</span><h2>Settings</h2></div>
         <p><strong>Profile:</strong> {user.name || "Driver"}{user.mobile || user.phone ? ` · ${user.mobile || user.phone}` : ""}{user.email ? ` · ${user.email}` : ""}</p>
         <p>Use the Light / Dark mode button at the top of the page to change the dashboard appearance.</p>
         <div className="driver-settings-actions"><a href="mailto:support@gotriptravel.in">Help / Contact Support</a><button type="button" onClick={signOut}>Log out</button></div>
-      </section>
+      </section>}
       <footer className="driver-safety-note">Please use the dashboard only when safely stopped. Follow road rules and never interact with your phone while driving.</footer>
         </div>
       </div>

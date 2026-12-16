@@ -22,10 +22,11 @@
 .driver-sidebar-brand strong { font-size: 14px; }
 .driver-sidebar-brand small { margin-top: 3px; color: var(--driver-muted); font-size: 11px; }
 .driver-sidebar nav { display: grid; gap: 5px; }
-.driver-sidebar nav a { display: flex; min-height: 42px; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; color: var(--driver-muted); font-size: 12px; font-weight: 750; line-height: 1.25; text-decoration: none; }
-.driver-sidebar nav a:hover, .driver-sidebar nav a:focus-visible { color: var(--driver-green); background: #edf7f0; outline: none; }
-.driver-sidebar nav a svg { flex: 0 0 auto; }
-.driver-sidebar nav a i { width: 8px; height: 8px; flex: 0 0 auto; margin-left: auto; border-radius: 50%; background: #d14d3f; }
+.driver-sidebar nav button { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 10px; color: var(--driver-muted); background: transparent; font: inherit; font-size: 12px; font-weight: 750; line-height: 1.25; text-align: left; cursor: pointer; }
+.driver-sidebar nav button:hover, .driver-sidebar nav button:focus-visible, .driver-sidebar nav button.is-active { color: var(--driver-green); background: #edf7f0; outline: none; }
+.driver-sidebar nav button.is-active { box-shadow: inset 3px 0 var(--driver-green); }
+.driver-sidebar nav button svg { flex: 0 0 auto; }
+.driver-sidebar nav button i { width: 8px; height: 8px; flex: 0 0 auto; margin-left: auto; border-radius: 50%; background: #d14d3f; }
 .driver-sidebar-safety { margin: auto 5px 0; padding-top: 18px; color: var(--driver-muted); font-size: 10px; line-height: 1.5; }
 .driver-main { min-width: 0; }
 .driver-main > #driver-overview, .driver-main > .driver-alert, .driver-main > #driver-earnings, .driver-main > #driver-rides, .driver-main > .driver-documents, .driver-main > .driver-info-panel, .driver-main > .driver-safety-note { width: 100%; max-width: 1440px; }
@@ -178,7 +179,7 @@ html[data-theme="dark"] .driver-history,
 html[data-theme="dark"] .driver-history-item,
 html[data-theme="dark"] .driver-info-panel { color: #e3ebe4; background: #18231c; border-color: #334438; box-shadow: 0 10px 28px rgba(0,0,0,.18); }
 html[data-theme="dark"] .driver-sidebar-brand { color: #e3ebe4; }
-html[data-theme="dark"] .driver-sidebar nav a:hover, html[data-theme="dark"] .driver-sidebar nav a:focus-visible { background: #22392b; }
+html[data-theme="dark"] .driver-sidebar nav button:hover, html[data-theme="dark"] .driver-sidebar nav button:focus-visible, html[data-theme="dark"] .driver-sidebar nav button.is-active { background: #22392b; }
 html[data-theme="dark"] .driver-history-item > p { color: #e3ebe4; }
 html[data-theme="dark"] .driver-vehicle-details, html[data-theme="dark"] .driver-notification-list article { background: #101813; border-color: #334438; }
 html[data-theme="dark"] .driver-earnings-summary article { background: #101813; border-color: #334438; }
@@ -216,8 +217,8 @@ html[data-theme="dark"] .driver-alert.is-error { color: #ffd3cf; background: #3a
   .driver-sidebar { position: static; min-height: 0; margin-bottom: 14px; padding: 9px; }
   .driver-sidebar-brand { display: none; }
   .driver-sidebar nav { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: thin; }
-  .driver-sidebar nav a { min-width: max-content; min-height: 40px; padding: 8px; font-size: 11px; }
-  .driver-sidebar nav a svg { width: 15px; }
+  .driver-sidebar nav button { width: auto; min-width: max-content; min-height: 40px; padding: 8px; font-size: 11px; }
+  .driver-sidebar nav button svg { width: 15px; }
   .driver-sidebar-safety { display: none; }
   .driver-history { padding: 12px; }
   .driver-history-meta { gap: 5px 10px; }
