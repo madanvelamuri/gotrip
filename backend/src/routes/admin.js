@@ -7,6 +7,7 @@ import {
 } from "../middleware/auth.js";
 import { getAppUrl, renderNoticeEmail, renderNoticeText, sendEmailSafely } from "../services/emailService.js";
 import { processExpiredBookings } from "../services/bookingLifecycleService.js";
+import { decryptDriverDocument } from "../services/driverDocumentsService.js";
 
 const router = express.Router();
 
@@ -117,7 +118,8 @@ router.patch("/bookings/:id/driver", ...adminAccess, async (req, res) => {
       UPDATE public.bookings b
       SET assigned_driver_id = $1, driver_status = 'offered'
       WHERE b.id = $2 AND b.status = 'confirmed'
-        AND b.driver_status NOT IN ('started', 'completed')
+        AND b.driver_status NOT IN ('started', 'completed', 'cancelled')
+        AND b.driver_cancel_request_status <> 'pending'
         AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = $1 AND u.role = 'driver')
       RETURNING b.*
     `, [driverId, req.params.id]);
@@ -126,6 +128,108 @@ router.patch("/bookings/:id/driver", ...adminAccess, async (req, res) => {
   } catch (error) {
     console.error("ADMIN DRIVER ASSIGNMENT ERROR:", error.message);
     return res.status(500).json({ message: "Unable to assign this booking." });
+  }
+});
+
+router.patch("/bookings/:id/driver-cancellation", ...adminAccess, async (req, res) => {
+  const decision = String(req.body?.decision || "").toLowerCase();
+  if (!["approved", "rejected"].includes(decision)) return res.status(400).json({ message: "Choose approve or reject." });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const result = await client.query(`
+      UPDATE public.bookings
+      SET driver_cancel_request_status = $1,
+          driver_status = CASE WHEN $1 = 'approved' THEN 'cancelled' ELSE driver_status END,
+          status = CASE WHEN $1 = 'approved' THEN 'cancelled' ELSE status END
+      WHERE id = $2 AND driver_cancel_request_status = 'pending'
+      RETURNING *
+    `, [decision, req.params.id]);
+    if (!result.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "There is no pending driver cancellation request for this booking." });
+    }
+    const booking = result.rows[0];
+    let refundPending = false;
+    if (decision === "approved") {
+      const refund = await client.query(`
+        UPDATE public.payment_verifications
+        SET refund_status = 'pending', refund_amount = amount, refund_requested_at = CURRENT_TIMESTAMP
+        WHERE id = (
+          SELECT id FROM public.payment_verifications
+          WHERE booking_id = $1 AND status = 'verified'
+          ORDER BY created_at DESC LIMIT 1
+        ) AND refund_status <> 'processed'
+        RETURNING id
+      `, [booking.id]);
+      refundPending = refund.rows.length > 0;
+      await client.query(`
+        INSERT INTO public.notifications (user_id, title, message, is_read, created_at)
+        VALUES ($1, 'Booking cancelled by GoTrip', $2, FALSE, CURRENT_TIMESTAMP)
+      `, [booking.user_id, `Your booking ${booking.booking_reference} was cancelled after a driver cancellation request was reviewed by GoTrip Support.`]);
+    }
+    await client.query("COMMIT");
+    if (decision === "approved") void notifyBookingCustomer(booking, {
+      subject: `GoTrip booking cancelled · ${booking.booking_reference}`,
+      title: "Your booking was cancelled by GoTrip",
+      intro: `Your booking ${booking.booking_reference} was cancelled after a driver requested support. We’re sorry for the disruption.${refundPending ? " Your verified payment is marked for refund; GoTrip will process it and send a separate confirmation." : " No verified payment was recorded, so no refund is due."}`,
+      statusLabel: "Booking status",
+      statusValue: "cancelled",
+    });
+    return res.json({ success: true, booking, decision });
+  } catch (error) {
+    if (client) { try { await client.query("ROLLBACK"); } catch {} }
+    console.error("ADMIN DRIVER CANCELLATION REVIEW ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to review the driver cancellation request." });
+  } finally { client?.release(); }
+});
+
+router.get("/drivers/:driverId/documents", ...adminAccess, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT document_type, file_name, mime_type, file_size, review_status, uploaded_at
+      FROM public.driver_documents WHERE driver_id = $1 ORDER BY document_type
+    `, [req.params.driverId]);
+    return res.json(result.rows);
+  } catch (error) {
+    console.error("ADMIN DRIVER DOCUMENT LIST ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to load driver documents." });
+  }
+});
+
+router.get("/drivers/:driverId/documents/:type", ...adminAccess, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT file_name, mime_type, encrypted_content, encryption_iv, encryption_tag
+      FROM public.driver_documents WHERE driver_id = $1 AND document_type = $2
+    `, [req.params.driverId, req.params.type]);
+    if (!result.rows.length) return res.status(404).json({ message: "Driver document not found." });
+    const document = result.rows[0];
+    res.setHeader("Content-Type", document.mime_type);
+    res.setHeader("Content-Disposition", `attachment; filename="${String(document.file_name).replace(/[\"\r\n]/g, "_")}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.send(decryptDriverDocument(document));
+  } catch (error) {
+    console.error("ADMIN DRIVER DOCUMENT DOWNLOAD ERROR:", error.message);
+    return res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to download driver document." });
+  }
+});
+
+router.patch("/drivers/:driverId/documents/:type/review", ...adminAccess, async (req, res) => {
+  const reviewStatus = String(req.body?.reviewStatus || "").toLowerCase();
+  if (!["approved", "rejected"].includes(reviewStatus)) return res.status(400).json({ message: "Choose approved or rejected." });
+  try {
+    const result = await pool.query(`
+      UPDATE public.driver_documents SET review_status = $1
+      WHERE driver_id = $2 AND document_type = $3
+      RETURNING document_type, file_name, file_size, review_status, uploaded_at
+    `, [reviewStatus, req.params.driverId, req.params.type]);
+    if (!result.rows.length) return res.status(404).json({ message: "Driver document not found." });
+    return res.json({ success: true, document: result.rows[0] });
+  } catch (error) {
+    console.error("ADMIN DRIVER DOCUMENT REVIEW ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to update document review status." });
   }
 });
 

@@ -10,6 +10,8 @@ export default function Admin() {
   const [bookings, setBookings] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [selectedDriverId, setSelectedDriverId] = useState("");
+  const [driverDocuments, setDriverDocuments] = useState([]);
+  const [driverDocumentBusy, setDriverDocumentBusy] = useState("");
   const [pricing, setPricing] = useState([]);
   const [feedbackList, setFeedbackList] = useState([]);
   const [ticketsList, setTicketsList] = useState([]);
@@ -127,6 +129,21 @@ export default function Admin() {
     fetchPaymentProof();
   }, [selectedBooking?.id]);
 
+  useEffect(() => {
+    let active = true;
+    async function fetchDriverDocuments() {
+      if (!selectedDriverId) { setDriverDocuments([]); return; }
+      try {
+        const response = await API.get(`/admin/drivers/${selectedDriverId}/documents`);
+        if (active) setDriverDocuments(response.data || []);
+      } catch {
+        if (active) setDriverDocuments([]);
+      }
+    }
+    fetchDriverDocuments();
+    return () => { active = false; };
+  }, [selectedDriverId]);
+
   const totalBookings = bookings.length;
   const confirmedBookings = bookings.filter((b) => String(b.status).toLowerCase() === "confirmed").length;
   const pendingBookings = bookings.filter((b) => String(b.status).toLowerCase() === "pending").length;
@@ -231,6 +248,48 @@ export default function Admin() {
       await loadBookings();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to assign this driver.");
+    }
+  };
+
+  const reviewDriverCancellation = async (bookingId, decision) => {
+    try {
+      await API.patch(`/admin/bookings/${bookingId}/driver-cancellation`, { decision });
+      setSelectedBooking((prev) => prev?.id === bookingId ? {
+        ...prev,
+        driver_cancel_request_status: decision,
+        ...(decision === "approved" ? { status: "cancelled", driver_status: "cancelled" } : {}),
+      } : prev);
+      setSuccessModalMessage(decision === "approved" ? "Driver cancellation approved. The booking is cancelled; review any pending customer refund." : "Driver cancellation request declined.");
+      await loadBookings();
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to review this cancellation request.");
+    }
+  };
+
+  const reviewDriverDocument = async (driverId, documentType, reviewStatus) => {
+    const key = `${documentType}:${reviewStatus}`;
+    setDriverDocumentBusy(key);
+    try {
+      const response = await API.patch(`/admin/drivers/${driverId}/documents/${documentType}/review`, { reviewStatus });
+      setDriverDocuments((current) => current.map((document) => document.document_type === documentType ? response.data.document : document));
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to update driver document status.");
+    } finally {
+      setDriverDocumentBusy("");
+    }
+  };
+
+  const downloadDriverDocument = async (driverId, documentType) => {
+    try {
+      const response = await API.get(`/admin/drivers/${driverId}/documents/${documentType}`, { responseType: "blob" });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = driverDocuments.find((doc) => doc.document_type === documentType)?.file_name || `${documentType}-document`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to download this driver document.");
     }
   };
 
@@ -1171,6 +1230,27 @@ export default function Admin() {
                 </button>
                 {selectedBooking.status !== "confirmed" && <small style={{ display: "block", marginTop: "6px", color: "#64748b" }}>Confirm this booking before assigning a driver.</small>}
               </div>
+
+              {selectedDriverId && <div style={{ marginBottom: "14px", padding: "12px 14px", borderRadius: "10px", border: "1px solid #dbe8df", background: "#f8fbf8" }}>
+                <strong style={{ display: "block", marginBottom: "8px", color: "#1e4733", fontSize: "13px" }}>Driver documents</strong>
+                {driverDocuments.length === 0 ? <small style={{ color: "#64748b" }}>No documents uploaded yet.</small> : driverDocuments.map((document) => <div key={document.document_type} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "8px", padding: "8px 0", borderTop: "1px solid #e2e8e2", fontSize: "12px" }}>
+                  <span><strong>{document.document_type.replaceAll("_", " ")}</strong> · {document.review_status} · {document.file_name}</span>
+                  <span style={{ display: "flex", gap: "6px" }}>
+                    <button type="button" className="viewButton" style={styles.viewButton} onClick={() => downloadDriverDocument(selectedDriverId, document.document_type)}>View file</button>
+                    {document.review_status !== "approved" && <button type="button" className="viewButton" style={styles.viewButton} disabled={Boolean(driverDocumentBusy)} onClick={() => reviewDriverDocument(selectedDriverId, document.document_type, "approved")}>{driverDocumentBusy === `${document.document_type}:approved` ? "Saving…" : "Approve"}</button>}
+                    {document.review_status !== "rejected" && <button type="button" className="viewButton" style={styles.viewButton} disabled={Boolean(driverDocumentBusy)} onClick={() => reviewDriverDocument(selectedDriverId, document.document_type, "rejected")}>{driverDocumentBusy === `${document.document_type}:rejected` ? "Saving…" : "Reject"}</button>}
+                  </span>
+                </div>)}
+              </div>}
+
+              {selectedBooking.driver_cancel_request_status === "pending" && <div style={{ marginBottom: "14px", padding: "12px 14px", borderRadius: "10px", border: "1px solid #edc878", background: "#fff8e7" }}>
+                <strong style={{ display: "block", color: "#724c09", fontSize: "13px" }}>Driver cancellation request · awaiting review</strong>
+                <p style={{ margin: "7px 0 10px", color: "#523d17", fontSize: "13px", lineHeight: 1.45 }}>{selectedBooking.driver_cancel_request_reason || "No reason supplied."}</p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                  <button type="button" className="viewButton" style={styles.viewButton} onClick={() => reviewDriverCancellation(selectedBooking.id, "approved")}>Approve cancellation</button>
+                  <button type="button" className="viewButton" style={styles.viewButton} onClick={() => reviewDriverCancellation(selectedBooking.id, "rejected")}>Decline request</button>
+                </div>
+              </div>}
 
               {/* PAYMENT VERIFICATION PROOF AUDIT */}
               <div style={{ backgroundColor: "#eff6ff", border: "1px solid #bfdbfe", padding: "16px", borderRadius: "12px" }}>

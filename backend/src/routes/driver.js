@@ -1,22 +1,38 @@
 import express from "express";
 import pool from "../db.js";
 import { authenticate, authorizeDriver } from "../middleware/auth.js";
+import { encryptDriverDocument } from "../services/driverDocumentsService.js";
+import { renderNoticeEmail, renderNoticeText, sendEmailSafely } from "../services/emailService.js";
 
 const router = express.Router();
 const driverAccess = [authenticate, authorizeDriver];
+const allowedDocumentTypes = new Set(["licence", "aadhaar", "car_photo", "rc"]);
+const documentUpload = express.raw({
+  type: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+  limit: "5mb",
+});
 
 router.get("/dashboard", ...driverAccess, async (req, res) => {
   try {
-    const [driverResult, ridesResult, earningsResult] = await Promise.all([
+    const [driverResult, ridesResult, earningsResult, pendingResult] = await Promise.all([
       pool.query("SELECT driver_online FROM public.users WHERE id = $1 AND role = 'driver'", [req.user.id]),
       pool.query(`
-        SELECT id, booking_reference, from_location, to_location, travel_date, travel_time,
-          vehicle_type, distance_km, fare_distance_km, total_fare, status, driver_status
-        FROM public.bookings
-        WHERE assigned_driver_id = $1
-          AND driver_status IN ('offered', 'accepted', 'started')
-        ORDER BY CASE driver_status WHEN 'started' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END,
-          travel_date ASC, travel_time ASC
+        SELECT b.id, b.booking_reference, b.from_location, b.to_location, b.travel_date, b.travel_time,
+          b.vehicle_type, b.distance_km, b.fare_distance_km, b.total_fare, b.status, b.driver_status,
+          b.driver_cancel_request_status, b.driver_cancel_request_reason,
+          u.name AS customer_name,
+          CASE WHEN b.driver_status <> 'completed'
+            AND b.travel_date + COALESCE(b.travel_time, TIME '00:00') <=
+              (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') + INTERVAL '2 hours'
+            THEN u.mobile ELSE NULL END AS customer_mobile
+        FROM public.bookings b
+        LEFT JOIN public.users u ON b.user_id = u.id
+        WHERE b.assigned_driver_id = $1
+          AND b.driver_status IN ('offered', 'accepted', 'arrived', 'started', 'customer_not_found')
+          AND b.travel_date BETWEEN (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+            AND (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date + 1
+      ORDER BY CASE b.driver_status WHEN 'started' THEN 0 WHEN 'arrived' THEN 1 WHEN 'accepted' THEN 2 ELSE 3 END,
+          b.travel_date ASC, b.travel_time ASC
       `, [req.user.id]),
       pool.query(`
         SELECT COALESCE(SUM(total_fare), 0)::numeric AS earnings,
@@ -28,6 +44,12 @@ router.get("/dashboard", ...driverAccess, async (req, res) => {
           AND (driver_completed_at AT TIME ZONE 'Asia/Kolkata')::date =
             (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
       `, [req.user.id]),
+      pool.query(`
+        SELECT COALESCE(SUM(total_fare), 0)::numeric AS amount
+        FROM public.bookings
+        WHERE assigned_driver_id = $1 AND driver_status = 'completed'
+          AND driver_payout_status = 'pending'
+      `, [req.user.id]),
     ]);
     if (!driverResult.rows.length) return res.status(403).json({ message: "Driver account not found." });
     return res.json({
@@ -38,6 +60,7 @@ router.get("/dashboard", ...driverAccess, async (req, res) => {
         trips: Number(earningsResult.rows[0]?.trips || 0),
         rating: null,
       },
+      pendingPayment: Number(pendingResult.rows[0]?.amount || 0),
     });
   } catch (error) {
     console.error("DRIVER DASHBOARD ERROR:", error.message);
@@ -74,38 +97,124 @@ router.patch("/bookings/:id/decision", ...driverAccess, async (req, res) => {
   }
 });
 
-router.patch("/bookings/:id/start", ...driverAccess, async (req, res) => {
+router.patch("/bookings/:id/status", ...driverAccess, async (req, res) => {
+  const nextStatus = String(req.body?.status || "").toLowerCase();
+  if (!["arrived", "started", "completed", "customer_not_found"].includes(nextStatus)) {
+    return res.status(400).json({ message: "Choose a valid trip update." });
+  }
+  const allowedFrom = {
+    arrived: "accepted",
+    started: "arrived",
+    completed: "started",
+    customer_not_found: "arrived",
+  };
   try {
     const result = await pool.query(`
       UPDATE public.bookings
-      SET driver_status = 'started'
-      WHERE id = $1 AND assigned_driver_id = $2
-        AND driver_status = 'accepted' AND status = 'confirmed'
-      RETURNING id, booking_reference, driver_status
-    `, [req.params.id, req.user.id]);
-    if (!result.rows.length) return res.status(409).json({ message: "Accept this confirmed ride before starting it." });
-    return res.json({ success: true, booking: result.rows[0] });
+      SET driver_status = $1,
+          status = CASE WHEN $1 = 'completed' THEN 'completed' ELSE status END,
+          driver_completed_at = CASE WHEN $1 = 'completed' THEN CURRENT_TIMESTAMP ELSE driver_completed_at END,
+          driver_payout_status = CASE WHEN $1 = 'completed' THEN 'pending' ELSE driver_payout_status END
+      WHERE id = $2 AND assigned_driver_id = $4
+        AND driver_status = $3 AND status = 'confirmed'
+      RETURNING id, booking_reference, total_fare, driver_status
+    `, [nextStatus, req.params.id, allowedFrom[nextStatus], req.user.id]);
+    if (!result.rows.length) return res.status(409).json({ message: "That trip update is not available in the current trip stage." });
+
+    if (nextStatus === "customer_not_found") {
+      const booking = result.rows[0];
+      const ticket = await pool.query(`
+        INSERT INTO public.support_tickets (user_id, booking_reference, subject, message, status)
+        VALUES ($1, $2, 'Driver report: customer not found', $3, 'open')
+        RETURNING id
+      `, [req.user.id, booking.booking_reference, `Driver reported that the customer could not be found at pickup for booking ${booking.booking_reference}. Please contact the driver and customer.`]);
+      const rows = [
+        { label: "Ticket reference", value: `TK-${ticket.rows[0].id}` },
+        { label: "Booking ID", value: booking.booking_reference },
+        { label: "Driver", value: req.user.email || `Driver ${req.user.id}` },
+      ];
+      if (process.env.SUPPORT_EMAIL?.trim()) {
+        void sendEmailSafely({
+          to: process.env.SUPPORT_EMAIL.trim(),
+          subject: `Action required: Customer not found · ${booking.booking_reference}`,
+          text: renderNoticeText({ intro: "A driver reported that the customer was not at the pickup location. Please contact both parties.", rows }),
+          html: renderNoticeEmail({ label: "Driver support request", title: "Customer not found at pickup", intro: "A driver needs support with this pickup. Please contact both parties.", rows }),
+        }, "Driver customer-not-found alert");
+      }
+    }
+    return res.json({ success: true, booking: result.rows[0], fare: nextStatus === "completed" ? Number(result.rows[0].total_fare || 0) : undefined });
   } catch (error) {
-    console.error("DRIVER TRIP START ERROR:", error.message);
-    return res.status(500).json({ message: "Unable to start this trip." });
+    console.error("DRIVER TRIP STATUS ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to update this trip." });
   }
 });
 
-router.patch("/bookings/:id/end", ...driverAccess, async (req, res) => {
+router.post("/bookings/:id/cancellation-request", ...driverAccess, async (req, res) => {
+  const reason = String(req.body?.reason || "").trim();
+  if (reason.length < 5 || reason.length > 500) return res.status(400).json({ message: "Enter a reason between 5 and 500 characters." });
   try {
     const result = await pool.query(`
       UPDATE public.bookings
-      SET driver_status = 'completed',
-          driver_completed_at = CURRENT_TIMESTAMP,
-          status = 'completed'
-      WHERE id = $1 AND assigned_driver_id = $2 AND driver_status = 'started'
-      RETURNING id, booking_reference, total_fare, driver_status, driver_completed_at
-    `, [req.params.id, req.user.id]);
-    if (!result.rows.length) return res.status(409).json({ message: "Start this trip before ending it." });
-    return res.json({ success: true, booking: result.rows[0], fare: Number(result.rows[0].total_fare || 0) });
+      SET driver_cancel_request_status = 'pending',
+          driver_cancel_request_reason = $1,
+          driver_cancel_requested_at = CURRENT_TIMESTAMP
+      WHERE id = $2 AND assigned_driver_id = $3
+        AND driver_status IN ('accepted', 'arrived')
+        AND driver_cancel_request_status <> 'pending'
+      RETURNING booking_reference
+    `, [reason, req.params.id, req.user.id]);
+    if (!result.rows.length) return res.status(409).json({ message: "A cancellation request is unavailable for this trip stage." });
+    const bookingReference = result.rows[0].booking_reference;
+    await pool.query(`
+      INSERT INTO public.support_tickets (user_id, booking_reference, subject, message, status)
+      VALUES ($1, $2, 'Driver cancellation approval required', $3, 'open')
+    `, [req.user.id, bookingReference, `Driver cancellation request: ${reason}`]);
+    return res.json({ success: true, message: "Your reason has been sent to GoTrip Support. The booking remains active until an admin approves the request." });
   } catch (error) {
-    console.error("DRIVER TRIP END ERROR:", error.message);
-    return res.status(500).json({ message: "Unable to complete this trip." });
+    console.error("DRIVER CANCELLATION REQUEST ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to send the cancellation request." });
+  }
+});
+
+router.get("/documents", ...driverAccess, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT document_type, file_name, file_size, review_status, uploaded_at
+      FROM public.driver_documents WHERE driver_id = $1 ORDER BY document_type
+    `, [req.user.id]);
+    return res.json(result.rows);
+  } catch (error) {
+    console.error("DRIVER DOCUMENT LIST ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to load your documents." });
+  }
+});
+
+router.put("/documents/:type", ...driverAccess, documentUpload, async (req, res) => {
+  const documentType = String(req.params.type || "").toLowerCase();
+  const mimeType = String(req.headers["content-type"] || "").toLowerCase();
+  if (!allowedDocumentTypes.has(documentType)) return res.status(400).json({ message: "Choose Licence, Aadhaar, Car photo, or RC." });
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ message: "Choose a file to upload." });
+  if (!new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]).has(mimeType)) {
+    return res.status(415).json({ message: "Upload a JPG, PNG, WebP, or PDF file." });
+  }
+  try {
+    const { encryptedContent, encryptionIv, encryptionTag } = encryptDriverDocument(req.body);
+    const suppliedName = decodeURIComponent(String(req.headers["x-file-name"] || "document")).replace(/[\\/:\0-\x1f]/g, "_").slice(0, 180);
+    const result = await pool.query(`
+      INSERT INTO public.driver_documents
+        (driver_id, document_type, file_name, mime_type, file_size, encrypted_content, encryption_iv, encryption_tag, review_status, uploaded_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', CURRENT_TIMESTAMP)
+      ON CONFLICT (driver_id, document_type) DO UPDATE SET
+        file_name = EXCLUDED.file_name, mime_type = EXCLUDED.mime_type,
+        file_size = EXCLUDED.file_size, encrypted_content = EXCLUDED.encrypted_content,
+        encryption_iv = EXCLUDED.encryption_iv, encryption_tag = EXCLUDED.encryption_tag,
+        review_status = 'pending', uploaded_at = CURRENT_TIMESTAMP
+      RETURNING document_type, file_name, file_size, review_status, uploaded_at
+    `, [req.user.id, documentType, suppliedName, mimeType, req.body.length, encryptedContent, encryptionIv, encryptionTag]);
+    return res.status(200).json({ success: true, document: result.rows[0] });
+  } catch (error) {
+    console.error("DRIVER DOCUMENT UPLOAD ERROR:", error.message);
+    return res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to upload this document." });
   }
 });
 

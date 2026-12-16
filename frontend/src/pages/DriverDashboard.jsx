@@ -22,11 +22,14 @@ function mapsUrl(ride) {
 
 export default function DriverDashboard() {
   const user = JSON.parse(localStorage.getItem("user") || "{}");
-  const [dashboard, setDashboard] = useState({ online: false, rides: [], today: { earnings: 0, trips: 0, rating: null } });
+  const [dashboard, setDashboard] = useState({ online: false, rides: [], today: { earnings: 0, trips: 0, rating: null }, pendingPayment: 0 });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [documents, setDocuments] = useState([]);
+  const [cancelReasons, setCancelReasons] = useState({});
+  const [uploadingDocument, setUploadingDocument] = useState("");
 
   const loadDashboard = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -41,7 +44,17 @@ export default function DriverDashboard() {
     }
   }, []);
 
+  const loadDocuments = useCallback(async () => {
+    try {
+      const response = await API.get("/driver/documents");
+      setDocuments(response.data || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not load your documents.");
+    }
+  }, []);
+
   useEffect(() => { loadDashboard(true); }, [loadDashboard]);
+  useEffect(() => { loadDocuments(); }, [loadDocuments]);
   useEffect(() => {
     const timer = window.setInterval(() => loadDashboard(), 15000);
     return () => window.clearInterval(timer);
@@ -68,17 +81,52 @@ export default function DriverDashboard() {
     setError("");
     setNotice("");
     try {
-      const endpoint = action === "accepted" || action === "rejected"
-        ? `/driver/bookings/${ride.id}/decision`
-        : `/driver/bookings/${ride.id}/${action}`;
-      const response = await API.patch(endpoint, action === "accepted" || action === "rejected" ? { decision: action } : {});
+      const isDecision = action === "accepted" || action === "rejected";
+      const endpoint = isDecision ? `/driver/bookings/${ride.id}/decision` : `/driver/bookings/${ride.id}/status`;
+      const response = await API.patch(endpoint, isDecision ? { decision: action } : { status: action });
       const finalFare = response.data?.fare ?? ride.total_fare;
-      setNotice(action === "accepted" ? "Ride accepted." : action === "rejected" ? "Ride request declined." : action === "start" ? "Trip started." : `Trip completed. Fare: ${money(finalFare)}.`);
+      setNotice(action === "accepted" ? "Ride accepted." : action === "rejected" ? "Ride request declined." : action === "arrived" ? "Arrival recorded." : action === "started" ? "Trip started." : action === "customer_not_found" ? "Support has been notified that the customer was not found." : `Trip completed. Fare: ${money(finalFare)}.`);
       await loadDashboard();
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Could not update this ride.");
     } finally {
       setBusy("");
+    }
+  }
+
+  async function requestCancellation(ride) {
+    const reason = String(cancelReasons[ride.id] || "").trim();
+    if (reason.length < 5) return setError("Enter a cancellation reason of at least 5 characters.");
+    setBusy(`${ride.id}:cancel`);
+    setError("");
+    setNotice("");
+    try {
+      const response = await API.post(`/driver/bookings/${ride.id}/cancellation-request`, { reason });
+      setNotice(response.data?.message || "Cancellation request sent to GoTrip Support.");
+      await loadDashboard();
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not send the cancellation request.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function uploadDocument(documentType, file) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return setError("Each document must be 5 MB or smaller.");
+    setUploadingDocument(documentType);
+    setError("");
+    setNotice("");
+    try {
+      const response = await API.put(`/driver/documents/${documentType}`, file, {
+        headers: { "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name) },
+      });
+      setDocuments((current) => [...current.filter((item) => item.document_type !== documentType), response.data.document]);
+      setNotice(`${documentType.replaceAll("_", " ")} uploaded securely. It is awaiting review.`);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not upload this document.");
+    } finally {
+      setUploadingDocument("");
     }
   }
 
@@ -96,31 +144,60 @@ export default function DriverDashboard() {
 
       <section className="driver-earnings" aria-label="Today's earnings">
         <div><span>TODAY’S EARNINGS</span><strong>{loading ? "—" : money(dashboard.today.earnings)}</strong></div>
-        <div><span>TRIPS</span><strong>{loading ? "—" : dashboard.today.trips}</strong></div>
+        <div><span>TODAY’S TRIPS</span><strong>{loading ? "—" : dashboard.today.trips}</strong></div>
+        <div><span>PENDING PAYMENT</span><strong>{loading ? "—" : money(dashboard.pendingPayment)}</strong></div>
         <div><span>RATING</span><strong>{dashboard.today.rating ? <>{dashboard.today.rating} <Star size={17} fill="currentColor" /></> : "Not rated yet"}</strong></div>
       </section>
 
       <section className="driver-rides">
-        <div className="driver-section-heading"><div><span>YOUR RIDES</span><h1>{dashboard.online ? "Ride requests & trips" : "You’re offline"}</h1></div><span className={`driver-status-chip ${dashboard.online ? "is-online" : "is-offline"}`}>{dashboard.online ? "ONLINE" : "OFFLINE"}</span></div>
-        {!dashboard.online && <p className="driver-empty">Go online to receive ride requests.</p>}
-        {dashboard.online && loading && <p className="driver-empty">Loading your rides…</p>}
-        {dashboard.online && !loading && dashboard.rides.length === 0 && <p className="driver-empty">No ride requests right now. New requests will appear here.</p>}
-        {dashboard.online && dashboard.rides.map((ride) => (
+        <div className="driver-section-heading"><div><span>YOUR RIDES</span><h1>Today & tomorrow</h1></div><span className={`driver-status-chip ${dashboard.online ? "is-online" : "is-offline"}`}>{dashboard.online ? "ONLINE" : "OFFLINE"}</span></div>
+        {loading && <p className="driver-empty">Loading your rides…</p>}
+        {!loading && dashboard.rides.length === 0 && <p className="driver-empty">{dashboard.online ? "No assigned rides or new requests right now." : "You’re offline. Your assigned rides will appear here."}</p>}
+        {!loading && dashboard.rides.map((ride) => (
           <article className="driver-ride-card" key={ride.id}>
             <div className="driver-ride-top"><span>{ride.driver_status === "offered" ? "NEW RIDE REQUEST" : ride.driver_status === "started" ? "TRIP IN PROGRESS" : "ACCEPTED RIDE"}</span><strong>{money(ride.total_fare)}</strong></div>
             <div className="driver-route"><div><MapPin size={17} /><section><small>PICKUP</small><strong>{ride.from_location}</strong></section></div><div><MapPin size={17} /><section><small>DROP-OFF</small><strong>{ride.to_location}</strong></section></div></div>
             <div className="driver-ride-meta"><span>{pickupLabel(ride.travel_date, ride.travel_time)}</span><span>{ride.vehicle_type} · {Number(ride.distance_km || 0).toLocaleString("en-IN")} km</span></div>
             <div className="driver-ride-actions">
-              {ride.driver_status === "offered" && <>
+              {ride.driver_status === "offered" && dashboard.online && <>
                 <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "accepted")}>{busy === `${ride.id}:accepted` ? "Accepting…" : "ACCEPT"}</button>
                 <button type="button" className="driver-action-secondary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "rejected")}>{busy === `${ride.id}:rejected` ? "Declining…" : "REJECT"}</button>
               </>}
-              {(ride.driver_status === "accepted" || ride.driver_status === "started") && <a className="driver-action-navigation" href={mapsUrl(ride)} target="_blank" rel="noreferrer">NAVIGATE</a>}
-              {ride.driver_status === "accepted" && <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "start")}>{busy === `${ride.id}:start` ? "Starting…" : "START TRIP"}</button>}
-              {ride.driver_status === "started" && <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "end")}>{busy === `${ride.id}:end` ? "Finishing…" : `END TRIP · ${money(ride.total_fare)}`}</button>}
+              {["accepted", "arrived", "started"].includes(ride.driver_status) && <a className="driver-action-navigation" href={mapsUrl(ride)} target="_blank" rel="noreferrer">NAVIGATE</a>}
+              {ride.driver_status === "accepted" && <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "arrived")}>{busy === `${ride.id}:arrived` ? "Updating…" : "I HAVE ARRIVED"}</button>}
+              {ride.driver_status === "arrived" && <>
+                <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "started")}>{busy === `${ride.id}:started` ? "Starting…" : "TRIP STARTED"}</button>
+                <button type="button" className="driver-action-secondary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "customer_not_found")}>{busy === `${ride.id}:customer_not_found` ? "Reporting…" : "CUSTOMER NOT FOUND"}</button>
+              </>}
+              {ride.driver_status === "started" && <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "completed")}>{busy === `${ride.id}:completed` ? "Finishing…" : `TRIP COMPLETED · ${money(ride.total_fare)}`}</button>}
             </div>
+            {ride.customer_name && <p className="driver-customer-name">Customer: <strong>{ride.customer_name}</strong></p>}
+            {ride.customer_mobile && ride.driver_status !== "completed" && <a className="driver-customer-phone" href={`tel:${ride.customer_mobile}`}>Call customer · {ride.customer_mobile}</a>}
+            {!ride.customer_mobile && ride.driver_status !== "completed" && <p className="driver-phone-privacy">Customer phone becomes available within 2 hours of pickup.</p>}
+            {ride.driver_status === "completed" && <p className="driver-phone-privacy">Customer contact details are hidden after trip completion.</p>}
+            {ride.driver_cancel_request_status === "pending" ? (
+              <p className="driver-cancel-pending">Cancellation request sent. Waiting for GoTrip Support approval; this booking is still active.</p>
+            ) : ["accepted", "arrived"].includes(ride.driver_status) && <details className="driver-cancel-request">
+              <summary>Request trip cancellation</summary>
+              <textarea value={cancelReasons[ride.id] || ""} maxLength={500} rows={3} placeholder="Explain why you need support to cancel this trip…" onChange={(event) => setCancelReasons((current) => ({ ...current, [ride.id]: event.target.value }))} />
+              <button type="button" className="driver-action-secondary" disabled={Boolean(busy)} onClick={() => requestCancellation(ride)}>{busy === `${ride.id}:cancel` ? "Sending…" : "SEND REQUEST TO SUPPORT"}</button>
+            </details>}
+            {ride.driver_status === "customer_not_found" && <p className="driver-cancel-pending">GoTrip Support has been notified. Wait for support before leaving this pickup.</p>}
           </article>
         ))}
+      </section>
+      <section className="driver-documents">
+        <div className="driver-section-heading"><div><span>DRIVER VERIFICATION</span><h2>Your documents</h2></div></div>
+        <p>Files are encrypted before storage and can only be accessed by you and GoTrip admins. Accepted formats: JPG, PNG, WebP, or PDF; up to 5 MB each.</p>
+        <div className="driver-document-grid">{[
+          ["licence", "Driving licence"], ["aadhaar", "Aadhaar"], ["car_photo", "Car photo"], ["rc", "Vehicle RC"],
+        ].map(([type, label]) => {
+          const existing = documents.find((item) => item.document_type === type);
+          return <label className="driver-document-item" key={type}>
+            <span><strong>{label}</strong><small>{existing ? `${existing.review_status === "approved" ? "Approved" : existing.review_status === "rejected" ? "Needs resubmission" : "Submitted · awaiting review"} · ${existing.file_name}` : "Not uploaded"}</small></span>
+            <span className="driver-document-pick">{uploadingDocument === type ? "Uploading…" : existing ? "Replace" : "Upload"}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={Boolean(uploadingDocument)} onChange={(event) => { uploadDocument(type, event.target.files?.[0]); event.target.value = ""; }} /></span>
+          </label>;
+        })}</div>
       </section>
       <footer className="driver-safety-note">Please use the dashboard only when safely stopped. Follow road rules and never interact with your phone while driving.</footer>
     </main>
