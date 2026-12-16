@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, BookOpen, CarFront, FileCheck2, Headphones, LayoutDashboard, Mail, MapPin, Moon, Phone, Power, Settings, Star, Sun, UserRound, Wallet } from "lucide-react";
+import { Bell, BookOpen, CarFront, Compass, FileCheck2, Headphones, LayoutDashboard, LogOut, Mail, MapPin, Menu, Moon, PanelLeftClose, Phone, Power, Settings, Star, Sun, UserRound, Wallet } from "lucide-react";
 import API from "../services/api";
 import "./DriverDashboard.css";
 
@@ -46,6 +46,7 @@ export default function DriverDashboard() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [notifications, setNotifications] = useState([]);
   const [activePage, setActivePage] = useState("dashboard");
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [driverTheme, setDriverTheme] = useState(() => localStorage.getItem("gotrip-theme") === "dark" ? "dark" : "light");
 
   const loadDashboard = useCallback(async (showLoading = false) => {
@@ -100,6 +101,19 @@ export default function DriverDashboard() {
     window.addEventListener("gotrip:theme-changed", syncTheme);
     return () => window.removeEventListener("gotrip:theme-changed", syncTheme);
   }, []);
+  useEffect(() => {
+    if (!mobileSidebarOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMobileSidebarOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileSidebarOpen]);
   useEffect(() => {
     const timer = window.setInterval(() => loadDashboard(), 15000);
     return () => window.clearInterval(timer);
@@ -218,6 +232,11 @@ export default function DriverDashboard() {
     window.dispatchEvent(new Event("gotrip:toggle-theme"));
   }
 
+  function navigateDriverPage(page) {
+    setActivePage(page);
+    setMobileSidebarOpen(false);
+  }
+
   const filteredHistory = history.filter((booking) => {
     const status = historyStatus(booking).toLowerCase();
     if (historyFilter === "completed") return status === "completed";
@@ -239,24 +258,31 @@ export default function DriverDashboard() {
   return (
     <main className="driver-shell">
       <div className="driver-layout">
-        <aside className="driver-sidebar" aria-label="Driver navigation">
-          <div className="driver-sidebar-brand"><span className="driver-brand-icon"><CarFront size={20} /></span><span><strong>GoTrip Driver</strong><small>Driver portal</small></span></div>
+        {mobileSidebarOpen && <button type="button" className="driver-sidebar-backdrop" aria-label="Close navigation menu" onClick={() => setMobileSidebarOpen(false)} />}
+        <aside className={`driver-sidebar${mobileSidebarOpen ? " is-open" : ""}`} id="driver-navigation" aria-label="Driver navigation">
+          <div className="driver-sidebar-brand"><div className="driver-sidebar-brand-name"><span className="driver-brand-icon"><CarFront size={20} /></span><span><strong>GoTrip</strong><small>Driver</small></span></div><button type="button" className="driver-sidebar-close" aria-label="Close navigation menu" onClick={() => setMobileSidebarOpen(false)}><PanelLeftClose size={18} /></button></div>
+          <div className="driver-sidebar-welcome"><span className="driver-sidebar-avatar">{String(user.name || "G").trim().charAt(0).toUpperCase()}</span><span><small>Welcome back</small><strong>{user.name || "GoTrip Driver"}</strong></span></div>
           <nav>
-            <button type="button" className={activePage === "dashboard" ? "is-active" : ""} onClick={() => setActivePage("dashboard")}><LayoutDashboard size={17} />Dashboard</button>
-            <button type="button" className={activePage === "rides" ? "is-active" : ""} onClick={() => setActivePage("rides")}><BookOpen size={17} />My Rides</button>
-            <button type="button" className={activePage === "earnings" ? "is-active" : ""} onClick={() => setActivePage("earnings")}><Wallet size={17} />Earnings</button>
-            <button type="button" className={activePage === "documents" ? "is-active" : ""} onClick={() => setActivePage("documents")}><FileCheck2 size={17} />Verification / Documents</button>
-            <button type="button" className={activePage === "vehicle" ? "is-active" : ""} onClick={() => setActivePage("vehicle")}><CarFront size={17} />My Vehicle / Fleet</button>
-            <button type="button" className={activePage === "notifications" ? "is-active" : ""} onClick={() => setActivePage("notifications")}><Bell size={17} />Notifications / Alerts{notifications.some((item) => !item.is_read) && <i aria-label="Unread notifications" />}</button>
-            <button type="button" className={activePage === "settings" ? "is-active" : ""} onClick={() => setActivePage("settings")}><Settings size={17} />Settings</button>
-            <div className="driver-sidebar-tools">
-              <button type="button" className="driver-sidebar-theme" title={driverTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"} aria-label={driverTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"} onClick={toggleDriverTheme}>{driverTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}<span>{driverTheme === "dark" ? "Light" : "Dark"}</span></button>
-            </div>
+            <span className="driver-sidebar-group-label">YOUR SPACE</span>
+            <button type="button" className={activePage === "dashboard" ? "is-active" : ""} aria-current={activePage === "dashboard" ? "page" : undefined} onClick={() => navigateDriverPage("dashboard")}><LayoutDashboard size={17} />Dashboard</button>
+            <button type="button" className={activePage === "rides" ? "is-active" : ""} aria-current={activePage === "rides" ? "page" : undefined} onClick={() => navigateDriverPage("rides")}><BookOpen size={17} />My Rides</button>
+            <button type="button" className={activePage === "earnings" ? "is-active" : ""} aria-current={activePage === "earnings" ? "page" : undefined} onClick={() => navigateDriverPage("earnings")}><Wallet size={17} />Earnings</button>
+            <button type="button" className={activePage === "documents" ? "is-active" : ""} aria-current={activePage === "documents" ? "page" : undefined} onClick={() => navigateDriverPage("documents")}><FileCheck2 size={17} />Verification</button>
+            <button type="button" className={activePage === "vehicle" ? "is-active" : ""} aria-current={activePage === "vehicle" ? "page" : undefined} onClick={() => navigateDriverPage("vehicle")}><CarFront size={17} />My Vehicle</button>
+            <span className="driver-sidebar-group-label driver-sidebar-quick-label">QUICK ACCESS</span>
+            <button type="button" className={activePage === "notifications" ? "is-active" : ""} aria-current={activePage === "notifications" ? "page" : undefined} onClick={() => navigateDriverPage("notifications")}><Bell size={17} />Notifications{notifications.some((item) => !item.is_read) && <i aria-label="Unread notifications" />}</button>
+            <button type="button" className={activePage === "settings" ? "is-active" : ""} aria-current={activePage === "settings" ? "page" : undefined} onClick={() => navigateDriverPage("settings")}><Settings size={17} />Settings</button>
           </nav>
-          <p className="driver-sidebar-safety">Use this dashboard only when safely stopped.</p>
+          <div className="driver-sidebar-footer">
+            <div className="driver-sidebar-safe-card"><span><Compass size={18} /></span><div><strong>Drive safe</strong><small>Plan each trip only when safely stopped.</small></div></div>
+            <button type="button" className="driver-sidebar-theme" title={driverTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"} onClick={toggleDriverTheme}>{driverTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}<span>{driverTheme === "dark" ? "Light mode" : "Dark mode"}</span></button>
+            <button type="button" className="driver-sidebar-signout" onClick={signOut}><LogOut size={17} />Sign out</button>
+            <small className="driver-sidebar-wordmark">GOTRIP · TRAVEL MADE EASIER</small>
+          </div>
         </aside>
         <div className="driver-main">
       <header id="driver-overview" className="driver-header">
+        <button type="button" className="driver-mobile-menu" aria-label="Open navigation menu" aria-expanded={mobileSidebarOpen} aria-controls="driver-navigation" onClick={() => setMobileSidebarOpen(true)}><Menu size={20} /></button>
         <div className="driver-brand"><span className="driver-brand-icon"><CarFront size={22} /></span><div><strong>GoTrip Driver</strong><small>{user.name ? `Hello, ${user.name}` : "Your driver dashboard"}</small><small className="driver-active-vehicle">{[dashboard.vehicle?.model, dashboard.vehicle?.registration, dashboard.vehicle?.category].filter(Boolean).length ? `GoTrip vehicle · ${[dashboard.vehicle?.model, dashboard.vehicle?.registration, dashboard.vehicle?.category].filter(Boolean).join(" · ")}` : "GoTrip fleet vehicle not assigned yet"}</small></div></div>
         <button type="button" className={`driver-online-toggle ${dashboard.online ? "is-online" : "is-offline"}`} onClick={updateAvailability} disabled={busy === "availability"}>
           <Power size={20} /> {busy === "availability" ? "Updating…" : dashboard.online ? "GO OFFLINE" : "GO ONLINE"}
@@ -412,10 +438,6 @@ export default function DriverDashboard() {
           <article className="driver-settings-card">
             <div className="driver-settings-card-heading"><span className="driver-settings-icon"><Headphones size={20} /></span><div><h3>Need help?</h3><p>Contact GoTrip Support</p></div></div>
             <div className="driver-support-actions"><a href="mailto:support@gotriptravel.in"><Mail size={15} />Email support</a><a href="tel:+918465826241"><Phone size={15} />Call support</a></div>
-          </article>
-          <article className="driver-settings-card driver-logout-card">
-            <div><h3>Sign out</h3><p>Sign out of your driver account on this device.</p></div>
-            <button type="button" onClick={signOut}>Log out</button>
           </article>
         </div>
       </section>}
