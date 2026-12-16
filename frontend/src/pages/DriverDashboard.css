@@ -297,7 +297,10 @@ html[data-theme="dark"] .driver-alert.is-error { color: #ffd3cf; background: #3a
   .driver-sidebar-footer { margin-top: auto; padding-top: 19px; }
   .driver-sidebar-safe-card { padding: 9px; }
   .driver-sidebar-backdrop { position: fixed; z-index: 1300; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: rgba(4, 13, 8, .58); }
-  .driver-mobile-menu { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border: 1px solid var(--driver-border); border-radius: 11px; color: var(--driver-ink); background: #fff; cursor: pointer; }
+  .driver-mobile-menu { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border: 1px solid #168052; border-radius: 11px; color: #fff; background: #168052; box-shadow: 0 3px 9px #0e583622; cursor: pointer; transition: background .16s ease, transform .16s ease; }
+  .driver-mobile-menu:hover { background: #106a43; }
+  .driver-mobile-menu:active { transform: scale(.96); }
+  .driver-mobile-menu:focus-visible { outline: 3px solid #79d5a1; outline-offset: 2px; }
   .driver-header { justify-content: flex-start; }
   .driver-header .driver-brand { flex: 1 1 auto; }
   .driver-online-toggle { min-width: 0; min-height: 46px; padding: 0 10px; gap: 6px; font-size: 11px; }
