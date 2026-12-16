@@ -252,9 +252,9 @@ router.patch("/bookings/:id/driver-cancellation", ...adminAccess, async (req, re
     await client.query("BEGIN");
     const result = await client.query(`
       UPDATE public.bookings
-      SET driver_cancel_request_status = $1,
-          driver_status = CASE WHEN $1 = 'approved' THEN 'cancelled' ELSE driver_status END,
-          status = CASE WHEN $1 = 'approved' THEN 'cancelled' ELSE status END
+      SET driver_cancel_request_status = $1::text,
+          driver_status = CASE WHEN $1::text = 'approved' THEN 'cancelled' ELSE driver_status END,
+          status = CASE WHEN $1::text = 'approved' THEN 'cancelled' ELSE status END
       WHERE id = $2 AND driver_cancel_request_status = 'pending'
       RETURNING *
     `, [decision, req.params.id]);
