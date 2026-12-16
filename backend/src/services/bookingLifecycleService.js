@@ -15,6 +15,21 @@ async function processExpiredBookingsOnce() {
   let changed = [];
   try {
     await client.query("BEGIN");
+    const pickupTimeColumn = await client.query(`
+      SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'bookings'
+          AND column_name = 'travel_time'
+      ) AS available
+    `);
+    // Older production databases may not have received the travel_time
+    // migration yet. Keep lifecycle processing alive and treat those pickups
+    // as end-of-day until the column is present.
+    const pickupDeadline = pickupTimeColumn.rows[0]?.available
+      ? "(b.travel_date + COALESCE(b.travel_time, TIME '23:59:59'))"
+      : "(b.travel_date + TIME '23:59:59')";
     const result = await client.query(`
       WITH transitioned AS (
         UPDATE bookings b
@@ -23,7 +38,7 @@ async function processExpiredBookingsOnce() {
           AND b.status IN ('pending', 'confirmed')
           AND (
             (b.status = 'pending' AND
-              (b.travel_date + COALESCE(b.travel_time, TIME '23:59:59')) <
+              ${pickupDeadline} <
               (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'))
             OR
             (b.status = 'confirmed' AND
