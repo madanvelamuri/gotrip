@@ -10,6 +10,21 @@ ALTER TABLE public.bookings
 ALTER TABLE public.bookings
   ADD COLUMN IF NOT EXISTS driver_payout_status VARCHAR(20) NOT NULL DEFAULT 'pending';
 
+CREATE TABLE IF NOT EXISTS public.fleet_vehicles (
+  id BIGSERIAL PRIMARY KEY,
+  model VARCHAR(100) NOT NULL,
+  registration VARCHAR(30) NOT NULL UNIQUE,
+  category VARCHAR(40) NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  assigned_driver_id INTEGER REFERENCES public.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS fleet_vehicles_one_active_per_driver_idx
+  ON public.fleet_vehicles (assigned_driver_id)
+  WHERE assigned_driver_id IS NOT NULL AND is_active = TRUE;
+
 ALTER TABLE public.bookings
   DROP CONSTRAINT IF EXISTS bookings_driver_status_check;
 ALTER TABLE public.bookings

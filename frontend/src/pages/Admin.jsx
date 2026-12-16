@@ -10,6 +10,9 @@ export default function Admin() {
   const [bookings, setBookings] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [selectedDriverId, setSelectedDriverId] = useState("");
+  const [fleetVehicles, setFleetVehicles] = useState([]);
+  const [newFleetVehicle, setNewFleetVehicle] = useState({ model: "", registration: "", category: "" });
+  const [fleetLoading, setFleetLoading] = useState(false);
   const [driverDocuments, setDriverDocuments] = useState([]);
   const [driverDocumentBusy, setDriverDocumentBusy] = useState("");
   const [pricing, setPricing] = useState([]);
@@ -103,11 +106,24 @@ export default function Admin() {
     }
   };
 
+  const loadFleetVehicles = async () => {
+    setFleetLoading(true);
+    try {
+      const response = await API.get("/admin/fleet-vehicles");
+      setFleetVehicles(response.data || []);
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to load GoTrip fleet vehicles.");
+    } finally {
+      setFleetLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadBookings();
     loadPricing();
     loadSupportData();
     loadDrivers();
+    loadFleetVehicles();
   }, []);
 
   useEffect(() => {
@@ -248,6 +264,36 @@ export default function Admin() {
       await loadBookings();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to assign this driver.");
+    }
+  };
+
+  const addFleetVehicle = async (event) => {
+    event.preventDefault();
+    try {
+      const response = await API.post("/admin/fleet-vehicles", newFleetVehicle);
+      setFleetVehicles((current) => [...current, response.data.vehicle]);
+      setNewFleetVehicle({ model: "", registration: "", category: "" });
+      setSuccessModalMessage("GoTrip fleet vehicle added.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to add fleet vehicle.");
+    }
+  };
+
+  const assignFleetVehicle = async (vehicle, assignedDriverId, isActive = vehicle.is_active) => {
+    try {
+      const response = await API.patch(`/admin/fleet-vehicles/${vehicle.id}`, {
+        model: vehicle.model,
+        registration: vehicle.registration,
+        category: vehicle.category,
+        isActive,
+        assignedDriverId: isActive ? (assignedDriverId || null) : null,
+      });
+      setFleetVehicles((current) => current.map((item) => String(item.id) === String(vehicle.id) ? { ...item, ...response.data.vehicle, driver_name: drivers.find((driver) => String(driver.id) === String(assignedDriverId))?.name || null } : item));
+      await Promise.all([loadDrivers(), loadFleetVehicles()]);
+      setSuccessModalMessage("GoTrip fleet assignment updated.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to update the fleet assignment.");
+      await loadFleetVehicles();
     }
   };
 
@@ -434,6 +480,8 @@ export default function Admin() {
               loadBookings();
               loadPricing();
               loadSupportData();
+              loadDrivers();
+              loadFleetVehicles();
             }}
           >
             ↻ Refresh Data
@@ -486,6 +534,28 @@ export default function Admin() {
               <strong style={styles.statValue}>{formatMoney(cancelledAmount)}</strong>
             </div>
           </div>
+        </section>
+
+        <section style={{ ...styles.adminSection, marginTop: "18px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "12px" }}>
+            <div><span style={styles.eyebrow}>GOTRIP-OWNED VEHICLES</span><h2 style={{ margin: "4px 0 0", color: "#173729", fontSize: "18px" }}>Fleet management</h2></div>
+            <small style={{ color: "#64748b" }}>Add company vehicles and assign one active vehicle to each driver.</small>
+          </div>
+          <form onSubmit={addFleetVehicle} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "8px", marginBottom: "14px" }}>
+            {[["model", "Vehicle model", "Ertiga"], ["registration", "Registration number", "KA 05 AB 1234"], ["category", "Category", "SUV"]].map(([field, label, placeholder]) => <label key={field} style={{ color: "#456453", fontSize: "11px", fontWeight: 750 }}>{label}<input required value={newFleetVehicle[field]} maxLength={field === "model" ? 100 : field === "registration" ? 30 : 40} onChange={(event) => setNewFleetVehicle((current) => ({ ...current, [field]: event.target.value }))} placeholder={placeholder} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: "4px", padding: "9px 10px", border: "1px solid #cbd9ce", borderRadius: "8px", color: "#173729", background: "#fff" }} /></label>)}
+            <button type="submit" className="viewButton" style={{ ...styles.viewButton, alignSelf: "end", minHeight: "38px" }}>Add GoTrip vehicle</button>
+          </form>
+          {fleetLoading ? <p style={{ color: "#64748b", fontSize: "13px" }}>Loading fleet…</p> : fleetVehicles.length === 0 ? <p style={{ color: "#64748b", fontSize: "13px" }}>No GoTrip vehicles added yet.</p> : <div style={{ display: "grid", gap: "8px" }}>
+            {fleetVehicles.map((vehicle) => <div key={vehicle.id} style={{ display: "grid", gridTemplateColumns: "minmax(190px, 1.2fr) minmax(145px, .7fr) minmax(180px, 1fr) auto", alignItems: "center", gap: "10px", padding: "10px 12px", border: "1px solid #dbe8df", borderRadius: "10px", background: "#f9fbf9" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "5px" }}>
+                {[['model', 'Model'], ['registration', 'Registration'], ['category', 'Category']].map(([field, label]) => <label key={field} style={{ color: "#64748b", fontSize: "10px" }}>{label}<input value={vehicle[field] || ""} onChange={(event) => setFleetVehicles((current) => current.map((item) => String(item.id) === String(vehicle.id) ? { ...item, [field]: event.target.value } : item))} maxLength={field === "model" ? 100 : field === "registration" ? 30 : 40} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: "3px", padding: "6px", border: "1px solid #cbd9ce", borderRadius: "6px", color: "#173729", background: "#fff" }} /></label>)}
+                <button type="button" className="viewButton" style={{ ...styles.viewButton, alignSelf: "end" }} onClick={() => assignFleetVehicle(vehicle, vehicle.assigned_driver_id)}>Save details</button>
+              </div>
+              <span style={{ color: vehicle.is_active ? "#187447" : "#8b3a31", fontSize: "12px", fontWeight: 750 }}>{vehicle.is_active ? "Active fleet vehicle" : "Inactive"}</span>
+              <label style={{ color: "#456453", fontSize: "11px", fontWeight: 750 }}>Assigned driver<select value={vehicle.assigned_driver_id || ""} disabled={!vehicle.is_active} onChange={(event) => assignFleetVehicle(vehicle, event.target.value)} style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd9ce", borderRadius: "8px", color: "#173729", background: "#fff" }}><option value="">Unassigned</option>{drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name || driver.mobile || driver.email}</option>)}</select></label>
+              <button type="button" className="viewButton" style={styles.viewButton} onClick={() => assignFleetVehicle(vehicle, vehicle.assigned_driver_id, !vehicle.is_active)}>{vehicle.is_active ? "Deactivate" : "Activate"}</button>
+            </div>)}
+          </div>}
         </section>
 
         <section className="admin-bookings-panel" style={styles.adminSection}>
@@ -1228,6 +1298,11 @@ export default function Admin() {
                 <button type="button" className="viewButton" style={styles.viewButton} disabled={selectedBooking.status !== "confirmed" || !selectedDriverId} onClick={() => assignDriver(selectedBooking.id)}>
                   Send ride request
                 </button>
+                {selectedDriverId && (() => {
+                  const selectedDriver = drivers.find((driver) => String(driver.id) === String(selectedDriverId));
+                  const fleetLabel = [selectedDriver?.driver_vehicle_model, selectedDriver?.driver_vehicle_registration, selectedDriver?.driver_vehicle_category].filter(Boolean).join(" · ");
+                  return <small style={{ display: "block", marginTop: "9px", color: "#456453" }}>GoTrip fleet vehicle: {fleetLabel || "None assigned. Assign one in Fleet management."}</small>;
+                })()}
                 {selectedBooking.status !== "confirmed" && <small style={{ display: "block", marginTop: "6px", color: "#64748b" }}>Confirm this booking before assigning a driver.</small>}
               </div>
 

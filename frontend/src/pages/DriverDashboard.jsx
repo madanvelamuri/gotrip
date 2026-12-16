@@ -22,7 +22,7 @@ function mapsUrl(ride) {
 
 export default function DriverDashboard() {
   const user = JSON.parse(localStorage.getItem("user") || "{}");
-  const [dashboard, setDashboard] = useState({ online: false, rides: [], today: { earnings: 0, trips: 0, rating: null }, pendingPayment: 0 });
+  const [dashboard, setDashboard] = useState({ online: false, rides: [], today: { earnings: 0, trips: 0, rating: null }, weekEarnings: 0, monthEarnings: 0, pendingPayment: 0, vehicle: null });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -133,7 +133,7 @@ export default function DriverDashboard() {
   return (
     <main className="driver-shell">
       <header className="driver-header">
-        <div className="driver-brand"><span className="driver-brand-icon"><CarFront size={22} /></span><div><strong>GoTrip Driver</strong><small>{user.name ? `Hello, ${user.name}` : "Your driver dashboard"}</small></div></div>
+        <div className="driver-brand"><span className="driver-brand-icon"><CarFront size={22} /></span><div><strong>GoTrip Driver</strong><small>{user.name ? `Hello, ${user.name}` : "Your driver dashboard"}</small><small className="driver-active-vehicle">{[dashboard.vehicle?.model, dashboard.vehicle?.registration, dashboard.vehicle?.category].filter(Boolean).length ? `GoTrip vehicle · ${[dashboard.vehicle?.model, dashboard.vehicle?.registration, dashboard.vehicle?.category].filter(Boolean).join(" · ")}` : "GoTrip fleet vehicle not assigned yet"}</small></div></div>
         <button type="button" className={`driver-online-toggle ${dashboard.online ? "is-online" : "is-offline"}`} onClick={updateAvailability} disabled={busy === "availability"}>
           <Power size={20} /> {busy === "availability" ? "Updating…" : dashboard.online ? "GO OFFLINE" : "GO ONLINE"}
         </button>
@@ -146,7 +146,8 @@ export default function DriverDashboard() {
         <div><span>TODAY’S EARNINGS</span><strong>{loading ? "—" : money(dashboard.today.earnings)}</strong></div>
         <div><span>TODAY’S TRIPS</span><strong>{loading ? "—" : dashboard.today.trips}</strong></div>
         <div><span>PENDING PAYMENT</span><strong>{loading ? "—" : money(dashboard.pendingPayment)}</strong></div>
-        <div><span>RATING</span><strong>{dashboard.today.rating ? <>{dashboard.today.rating} <Star size={17} fill="currentColor" /></> : "Not rated yet"}</strong></div>
+        <div><span>RATING</span><strong>{dashboard.today.rating ? <>{dashboard.today.rating} <Star size={17} fill="currentColor" /></> : <><Star size={16} fill="currentColor" /> New Driver</>}</strong></div>
+        <div className="driver-period-earnings"><span>This week: <strong>{loading ? "—" : money(dashboard.weekEarnings)}</strong></span><i aria-hidden="true">·</i><span>This month: <strong>{loading ? "—" : money(dashboard.monthEarnings)}</strong></span></div>
       </section>
 
       <section className="driver-rides">

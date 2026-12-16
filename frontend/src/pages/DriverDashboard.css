@@ -21,6 +21,7 @@
 .driver-brand strong, .driver-brand small { display: block; }
 .driver-brand strong { font-size: 17px; }
 .driver-brand small { margin-top: 3px; color: var(--driver-muted); font-size: 12px; }
+.driver-brand .driver-active-vehicle { color: var(--driver-green); font-size: 11px; font-weight: 750; }
 .driver-online-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 56px; min-width: 154px; padding: 0 18px; border: 0; border-radius: 14px; color: #fff; font-size: 15px; font-weight: 850; letter-spacing: .02em; cursor: pointer; touch-action: manipulation; }
 .driver-online-toggle.is-online { background: #b42318; }
 .driver-online-toggle.is-offline { background: #13804f; }
@@ -36,6 +37,10 @@
 .driver-earnings strong { margin-top: 6px; color: var(--driver-ink); font-size: clamp(17px, 4vw, 24px); font-weight: 850; }
 .driver-earnings > div:first-child strong { color: var(--driver-green); font-size: clamp(20px, 5vw, 29px); }
 .driver-earnings > div:last-child strong { display: flex; align-items: center; gap: 4px; font-size: 15px; }
+.driver-earnings .driver-period-earnings { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid #e6eee7; color: var(--driver-muted); font-size: 12px; }
+.driver-period-earnings > span { display: inline-flex; align-items: baseline; gap: 5px; }
+.driver-period-earnings strong { display: inline; margin: 0; color: var(--driver-ink); font-size: 13px; }
+.driver-period-earnings i { color: #96a79a; font-style: normal; }
 .driver-rides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 12px; margin-top: 26px; }
 .driver-section-heading, .driver-empty { grid-column: 1 / -1; }
 .driver-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
@@ -89,6 +94,7 @@ html[data-theme="dark"] .driver-shell { --driver-ink: #e5ece6; --driver-muted: #
 html[data-theme="dark"] .driver-brand small,
 html[data-theme="dark"] .driver-ride-meta,
 html[data-theme="dark"] .driver-safety-note { color: #aab8ac; }
+html[data-theme="dark"] .driver-brand .driver-active-vehicle { color: #68cf98; }
 html[data-theme="dark"] .driver-earnings,
 html[data-theme="dark"] .driver-ride-card,
 html[data-theme="dark"] .driver-empty { color: #e3ebe4; background: #18231c; border-color: #334438; box-shadow: 0 10px 28px rgba(0,0,0,.18); }
@@ -96,6 +102,7 @@ html[data-theme="dark"] .driver-route strong { color: #e3ebe4; }
 html[data-theme="dark"] .driver-route small,
 html[data-theme="dark"] .driver-ride-top > span { color: #aab8ac; }
 html[data-theme="dark"] .driver-ride-top { border-color: #334438; }
+html[data-theme="dark"] .driver-earnings .driver-period-earnings { border-color: #334438; }
 html[data-theme="dark"] .driver-documents { color: #e3ebe4; background: #18231c; border-color: #334438; }
 html[data-theme="dark"] .driver-document-item { border-color: #334438; }
 html[data-theme="dark"] .driver-cancel-request textarea { color: #e3ebe4; background: #101813; border-color: #415448; }

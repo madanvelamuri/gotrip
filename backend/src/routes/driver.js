@@ -15,7 +15,13 @@ const documentUpload = express.raw({
 router.get("/dashboard", ...driverAccess, async (req, res) => {
   try {
     const [driverResult, ridesResult, earningsResult, pendingResult] = await Promise.all([
-      pool.query("SELECT driver_online FROM public.users WHERE id = $1 AND role = 'driver'", [req.user.id]),
+      pool.query(`
+        SELECT u.driver_online, fv.model AS driver_vehicle_model,
+          fv.registration AS driver_vehicle_registration, fv.category AS driver_vehicle_category
+        FROM public.users u
+        LEFT JOIN public.fleet_vehicles fv ON fv.assigned_driver_id = u.id AND fv.is_active = TRUE
+        WHERE u.id = $1 AND u.role = 'driver'
+      `, [req.user.id]),
       pool.query(`
         SELECT b.id, b.booking_reference, b.from_location, b.to_location, b.travel_date, b.travel_time,
           b.vehicle_type, b.distance_km, b.fare_distance_km, b.total_fare, b.status, b.driver_status,
@@ -35,14 +41,15 @@ router.get("/dashboard", ...driverAccess, async (req, res) => {
           b.travel_date ASC, b.travel_time ASC
       `, [req.user.id]),
       pool.query(`
-        SELECT COALESCE(SUM(total_fare), 0)::numeric AS earnings,
-          COUNT(*)::int AS trips
+        SELECT
+          COALESCE(SUM(total_fare) FILTER (WHERE (driver_completed_at AT TIME ZONE 'Asia/Kolkata')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date), 0)::numeric AS today_earnings,
+          COUNT(*) FILTER (WHERE (driver_completed_at AT TIME ZONE 'Asia/Kolkata')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)::int AS today_trips,
+          COALESCE(SUM(total_fare) FILTER (WHERE driver_completed_at AT TIME ZONE 'Asia/Kolkata' >= date_trunc('week', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')), 0)::numeric AS week_earnings,
+          COALESCE(SUM(total_fare) FILTER (WHERE driver_completed_at AT TIME ZONE 'Asia/Kolkata' >= date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')), 0)::numeric AS month_earnings
         FROM public.bookings
         WHERE assigned_driver_id = $1
           AND driver_status = 'completed'
           AND driver_completed_at IS NOT NULL
-          AND (driver_completed_at AT TIME ZONE 'Asia/Kolkata')::date =
-            (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
       `, [req.user.id]),
       pool.query(`
         SELECT COALESCE(SUM(total_fare), 0)::numeric AS amount
@@ -54,12 +61,19 @@ router.get("/dashboard", ...driverAccess, async (req, res) => {
     if (!driverResult.rows.length) return res.status(403).json({ message: "Driver account not found." });
     return res.json({
       online: Boolean(driverResult.rows[0].driver_online),
+      vehicle: {
+        model: driverResult.rows[0].driver_vehicle_model,
+        registration: driverResult.rows[0].driver_vehicle_registration,
+        category: driverResult.rows[0].driver_vehicle_category,
+      },
       rides: ridesResult.rows,
       today: {
-        earnings: Number(earningsResult.rows[0]?.earnings || 0),
-        trips: Number(earningsResult.rows[0]?.trips || 0),
+        earnings: Number(earningsResult.rows[0]?.today_earnings || 0),
+        trips: Number(earningsResult.rows[0]?.today_trips || 0),
         rating: null,
       },
+      weekEarnings: Number(earningsResult.rows[0]?.week_earnings || 0),
+      monthEarnings: Number(earningsResult.rows[0]?.month_earnings || 0),
       pendingPayment: Number(pendingResult.rows[0]?.amount || 0),
     });
   } catch (error) {

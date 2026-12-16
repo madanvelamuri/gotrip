@@ -98,16 +98,128 @@ async function notifyTicketCustomer(ticket, { subject, title, intro, includeReso
 router.get("/drivers", ...adminAccess, async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT id, name, email, mobile, driver_online
-      FROM public.users
-      WHERE role = 'driver'
-      ORDER BY name ASC
+      SELECT u.id, u.name, u.email, u.mobile, u.driver_online,
+        fv.model AS driver_vehicle_model, fv.registration AS driver_vehicle_registration, fv.category AS driver_vehicle_category
+      FROM public.users u
+      LEFT JOIN public.fleet_vehicles fv ON fv.assigned_driver_id = u.id AND fv.is_active = TRUE
+      WHERE u.role = 'driver'
+      ORDER BY u.name ASC
     `);
     return res.json(result.rows);
   } catch (error) {
     console.error("ADMIN DRIVER LIST ERROR:", error.message);
     return res.status(500).json({ message: "Unable to load drivers." });
   }
+});
+
+router.get("/fleet-vehicles", ...adminAccess, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT fv.id, fv.model, fv.registration, fv.category, fv.is_active, fv.assigned_driver_id,
+        u.name AS driver_name
+      FROM public.fleet_vehicles fv
+      LEFT JOIN public.users u ON u.id = fv.assigned_driver_id
+      ORDER BY fv.is_active DESC, fv.model ASC
+    `);
+    return res.json(result.rows);
+  } catch (error) {
+    console.error("ADMIN FLEET LIST ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to load GoTrip fleet vehicles." });
+  }
+});
+
+router.post("/fleet-vehicles", ...adminAccess, async (req, res) => {
+  const model = String(req.body?.model || "").trim();
+  const registration = String(req.body?.registration || "").trim().toUpperCase();
+  const category = String(req.body?.category || "").trim();
+  if (!model || !registration || !category || model.length > 100 || registration.length > 30 || category.length > 40) {
+    return res.status(400).json({ message: "Enter a vehicle model, registration number, and category." });
+  }
+  try {
+    const result = await pool.query(`
+      INSERT INTO public.fleet_vehicles (model, registration, category)
+      VALUES ($1, $2, $3)
+      RETURNING id, model, registration, category, is_active, assigned_driver_id
+    `, [model, registration, category]);
+    return res.status(201).json({ success: true, vehicle: result.rows[0] });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ message: "That registration number is already in the GoTrip fleet." });
+    console.error("ADMIN FLEET CREATE ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to add this fleet vehicle." });
+  }
+});
+
+router.patch("/fleet-vehicles/:id", ...adminAccess, async (req, res) => {
+  const model = String(req.body?.model || "").trim();
+  const registration = String(req.body?.registration || "").trim().toUpperCase();
+  const category = String(req.body?.category || "").trim();
+  const assignedDriverId = req.body?.assignedDriverId == null || req.body.assignedDriverId === "" ? null : Number(req.body.assignedDriverId);
+  const isActive = req.body?.isActive !== false;
+  if (!model || !registration || !category || model.length > 100 || registration.length > 30 || category.length > 40) {
+    return res.status(400).json({ message: "Vehicle model, registration, and category are required." });
+  }
+  if (assignedDriverId !== null && (!Number.isInteger(assignedDriverId) || assignedDriverId < 1)) return res.status(400).json({ message: "Choose a valid driver." });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const currentVehicle = await client.query("SELECT assigned_driver_id FROM public.fleet_vehicles WHERE id = $1 FOR UPDATE", [req.params.id]);
+    if (!currentVehicle.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ message: "Fleet vehicle not found." }); }
+    if (isActive && assignedDriverId !== null && currentVehicle.rows[0].assigned_driver_id && String(currentVehicle.rows[0].assigned_driver_id) !== String(assignedDriverId)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "This GoTrip vehicle is assigned to another driver. Unassign it before reassigning." });
+    }
+    if (isActive && assignedDriverId !== null) {
+      const driver = await client.query("SELECT id FROM public.users WHERE id = $1 AND role = 'driver'", [assignedDriverId]);
+      if (!driver.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ message: "Driver account not found." }); }
+      await client.query("UPDATE public.fleet_vehicles SET assigned_driver_id = NULL WHERE assigned_driver_id = $1 AND id <> $2", [assignedDriverId, req.params.id]);
+    }
+    const result = await client.query(`
+      UPDATE public.fleet_vehicles
+      SET model = $1, registration = $2, category = $3, is_active = $4,
+          assigned_driver_id = CASE WHEN $4 THEN $5 ELSE NULL END, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $6
+      RETURNING id, model, registration, category, is_active, assigned_driver_id
+    `, [model, registration, category, isActive, assignedDriverId, req.params.id]);
+    if (!result.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ message: "Fleet vehicle not found." }); }
+    await client.query("COMMIT");
+    return res.json({ success: true, vehicle: result.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query("ROLLBACK"); } catch {} }
+    if (error.code === "23505") return res.status(409).json({ message: "That registration number is already in the GoTrip fleet, or this driver already has a vehicle." });
+    console.error("ADMIN FLEET UPDATE ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to update this fleet vehicle." });
+  } finally { client?.release(); }
+});
+
+router.patch("/drivers/:driverId/vehicle", ...adminAccess, async (req, res) => {
+  const vehicleId = req.body?.vehicleId == null || req.body.vehicleId === "" ? null : Number(req.body.vehicleId);
+  if (vehicleId !== null && (!Number.isInteger(vehicleId) || vehicleId < 1)) return res.status(400).json({ message: "Choose a valid GoTrip vehicle." });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const driver = await client.query("SELECT id FROM public.users WHERE id = $1 AND role = 'driver'", [req.params.driverId]);
+    if (!driver.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ message: "Driver account not found." }); }
+    let targetVehicle = null;
+    if (vehicleId !== null) {
+      targetVehicle = await client.query("SELECT id, assigned_driver_id FROM public.fleet_vehicles WHERE id = $1 AND is_active = TRUE FOR UPDATE", [vehicleId]);
+      if (!targetVehicle.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ message: "Active GoTrip vehicle not found." }); }
+      if (targetVehicle.rows[0].assigned_driver_id && String(targetVehicle.rows[0].assigned_driver_id) !== String(req.params.driverId)) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ message: "This GoTrip vehicle is assigned to another driver." });
+      }
+    }
+    await client.query("UPDATE public.fleet_vehicles SET assigned_driver_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE assigned_driver_id = $1", [req.params.driverId]);
+    if (vehicleId !== null) await client.query("UPDATE public.fleet_vehicles SET assigned_driver_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2", [req.params.driverId, vehicleId]);
+    await client.query("COMMIT");
+    return res.json({ success: true });
+  } catch (error) {
+    if (client) { try { await client.query("ROLLBACK"); } catch {} }
+    if (error.code === "23505") return res.status(409).json({ message: "This GoTrip vehicle is assigned to another driver." });
+    console.error("ADMIN DRIVER VEHICLE ASSIGNMENT ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to assign the GoTrip vehicle." });
+  } finally { client?.release(); }
 });
 
 router.patch("/bookings/:id/driver", ...adminAccess, async (req, res) => {
