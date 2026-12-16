@@ -158,7 +158,16 @@ router.patch("/bookings/:id/status", ...driverAccess, async (req, res) => {
     }
     return res.json({ success: true, booking: result.rows[0], fare: nextStatus === "completed" ? Number(result.rows[0].total_fare || 0) : undefined });
   } catch (error) {
-    console.error("DRIVER TRIP STATUS ERROR:", error.message);
+    // Include PostgreSQL's diagnostic fields in Render logs so schema/constraint
+    // mismatches can be fixed from the real cause instead of a generic 500.
+    console.error("DRIVER TRIP STATUS ERROR:", {
+      code: error.code,
+      message: error.message,
+      constraint: error.constraint,
+      detail: error.detail,
+      table: error.table,
+      column: error.column,
+    });
     if (error.code === "23514") {
       return res.status(409).json({ message: "The database still has an older trip-status rule. Re-run 20261216_driver_privacy_documents.sql, then retry." });
     }
