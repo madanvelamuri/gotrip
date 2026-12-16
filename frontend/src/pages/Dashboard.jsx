@@ -292,6 +292,7 @@ export default function Dashboard() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [supportSubject, setSupportSubject] = useState("Booking Modification");
   const [supportMessage, setSupportMessage] = useState("");
+  const [supportBookingReference, setSupportBookingReference] = useState("");
   const [feedbackRating, setFeedbackRating] = useState(5);
   const [feedbackComments, setFeedbackComments] = useState("");
 
@@ -689,10 +690,11 @@ export default function Dashboard() {
   async function handleSupportSubmit(e) {
     e.preventDefault();
     try {
-      await API.post("/support/ticket", { userId: user?.id, contactEmail: user?.email, subject: supportSubject, message: supportMessage });
+      await API.post("/support/ticket", { userId: user?.id, contactEmail: user?.email, subject: supportSubject, message: supportMessage, bookingReference: supportBookingReference.trim() });
       setSuccessModalMessage("Support ticket submitted!");
       setShowSupportModal(false);
       setSupportMessage("");
+      setSupportBookingReference("");
     } catch (error) { alert("Could not submit support request."); }
   }
 
@@ -1304,6 +1306,10 @@ export default function Dashboard() {
                   <option value="Payment & Billing">Payment & Billing Inquiry</option>
                   <option value="General Query">General Query</option>
                 </select>
+              </div>
+              <div style={styles.inputGroupWrapper}>
+                <label style={styles.fieldLabel}>Booking ID</label>
+                <input type="text" maxLength={50} required={supportSubject !== "General Query"} placeholder="Example: GT-934123" value={supportBookingReference} onChange={e => setSupportBookingReference(e.target.value)} style={styles.dateInput} />
               </div>
               <div style={styles.inputGroupWrapper}>
                 <label style={styles.fieldLabel}>Describe your issue</label>

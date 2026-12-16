@@ -8,6 +8,7 @@ export default function About() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("General Query");
+  const [bookingReference, setBookingReference] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState({ type: "", text: "" });
@@ -21,11 +22,13 @@ export default function About() {
         userId: null,
         contactEmail: email.trim(),
         subject: `[Website inquiry]: ${subject}`,
-        message: `Email: ${email.trim()}\n\nQuery Details: ${message.trim()}`,
+        message: message.trim(),
+        bookingReference: bookingReference.trim(),
       });
       setNotice({ type: "success", text: "Thanks for reaching out. Your inquiry has been sent to the GoTrip support team." });
       setEmail("");
       setSubject("General Query");
+      setBookingReference("");
       setMessage("");
     } catch (error) {
       setNotice({ type: "error", text: error.response?.data?.message || "We couldn't send your inquiry. Please try again in a moment." });
@@ -89,6 +92,10 @@ export default function About() {
               <option value="Corporate Travel">Corporate partnership</option>
               <option value="Billing Question">Billing question</option>
             </select>
+            {subject === "Booking Assistance" && <>
+              <label htmlFor="about-booking-reference">Booking ID</label>
+              <input id="about-booking-reference" type="text" maxLength={50} required placeholder="Example: GT-934123" value={bookingReference} onChange={(event) => setBookingReference(event.target.value)} />
+            </>}
             <label htmlFor="about-message">Your message</label>
             <textarea id="about-message" required rows="5" maxLength={2000} placeholder="Tell us a little about what you need…" value={message} onChange={(event) => setMessage(event.target.value)} />
             {notice.text && <p className={`about-form-notice ${notice.type}`} role={notice.type === "error" ? "alert" : "status"}>{notice.text}</p>}

@@ -9,6 +9,13 @@ function getContactEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
+function getCustomerMessage(value) {
+  return String(value || "")
+    .replace(/^Email:\s*[^\r\n]+\s*/i, "")
+    .replace(/^Query Details:\s*/i, "")
+    .trim();
+}
+
 function notifySupport({ subject, title, intro, rows, replyTo }) {
   const supportEmail = getContactEmail(process.env.SUPPORT_EMAIL);
   if (!supportEmail) return;
@@ -115,6 +122,7 @@ router.post("/ticket", async (req, res) => {
       req.body.message ||
       req.body.description ||
       req.body.queryDescription;
+    const bookingReference = String(req.body.bookingReference || "").trim().slice(0, 50);
     let contactEmail = getContactEmail(req.body.contactEmail || req.body.email);
 
     // Validate required fields.
@@ -128,10 +136,10 @@ router.post("/ticket", async (req, res) => {
     // Insert support ticket.
     const insertResult = await pool.query(
       `INSERT INTO support_tickets
-       (user_id, subject, message, status)
-       VALUES ($1, $2, $3, 'open')
+       (user_id, subject, message, status, booking_reference)
+       VALUES ($1, $2, $3, 'open', $4)
        RETURNING id`,
-      [userId, subject, message.trim()]
+      [userId, subject, getCustomerMessage(message), bookingReference || null]
     );
 
     if (!contactEmail && userId) {
@@ -148,10 +156,12 @@ router.post("/ticket", async (req, res) => {
       to: contactEmail,
       subject: `GoTrip Support: We received your request (${reference})`,
       title: "Your support request has been received",
-      intro: "Thank you for contacting GoTrip Support. Our team will review your message and follow up using this email address.",
+      intro: "Thank you for contacting GoTrip Support. Our team will reply within 2 hours using this email address.",
       rows: [
         { label: "Ticket reference", value: reference },
+        { label: "Booking ID", value: bookingReference || "Not provided" },
         { label: "Topic", value: subject },
+        { label: "Your message", value: getCustomerMessage(message) },
         { label: "Status", value: "Open — awaiting review" },
       ],
     });
@@ -159,7 +169,13 @@ router.post("/ticket", async (req, res) => {
       subject: `New GoTrip support ticket ${reference}`,
       title: `New support ticket ${reference}`,
       intro: String(message).trim(),
-      rows: [{ label: "Topic", value: subject }, { label: "Customer", value: contactEmail || (userId ? `User ${userId}` : "Guest") }],
+      rows: [
+        { label: "Ticket reference", value: reference },
+        { label: "Booking ID", value: bookingReference || "Not provided" },
+        { label: "Topic", value: subject },
+        { label: "Customer", value: contactEmail || (userId ? `User ${userId}` : "Guest") },
+        { label: "Customer message", value: getCustomerMessage(message) },
+      ],
       replyTo: contactEmail,
     });
 

@@ -63,7 +63,9 @@ async function notifyTicketCustomer(ticket, { subject, title, intro, includeReso
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
     const rows = [
       { label: "Ticket reference", value: `TK-${ticket.id}` },
+      { label: "Booking ID", value: ticket.booking_reference || "Not provided" },
       { label: "Topic", value: ticket.subject },
+      { label: "Your message", value: ticket.message || "Not provided" },
       { label: "Status", value: ticket.status.replaceAll("_", " ") },
       ...(includeResolution && ticket.resolution ? [{ label: "Team response", value: ticket.resolution }] : []),
     ];

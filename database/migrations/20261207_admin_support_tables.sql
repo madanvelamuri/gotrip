@@ -44,6 +44,7 @@ CREATE INDEX IF NOT EXISTS customer_feedback_created_idx
 CREATE TABLE IF NOT EXISTS support_tickets (
   id SERIAL PRIMARY KEY,
   user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  booking_reference VARCHAR(50),
   subject VARCHAR(200) NOT NULL DEFAULT 'General Query',
   message TEXT NOT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'open'
@@ -51,6 +52,9 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   resolution TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE support_tickets
+  ADD COLUMN IF NOT EXISTS booking_reference VARCHAR(50);
 
 CREATE INDEX IF NOT EXISTS support_tickets_status_created_idx
   ON support_tickets (status, created_at DESC);
