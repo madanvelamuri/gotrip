@@ -3,7 +3,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import pool from "../db.js";
-import { randomInt } from "crypto";
+import { randomInt, timingSafeEqual } from "crypto";
 import { escapeHtml, getSupportEmail, sendEmail } from "../services/emailService.js";
 
 const router = express.Router();
@@ -130,9 +130,17 @@ async function sendOTPEmail(email, otp, purpose = "signup") {
 // POST /api/auth/signup-send-otp
 // ========================================
 
-router.post("/signup-send-otp", async (req, res) => {
+async function sendSignupOtp(req, res, role = "customer") {
   try {
-    const { name, email, mobile, password } = req.body;
+    const { name, email, mobile, password, inviteCode } = req.body;
+
+    if (role === "admin") {
+      const configuredInvite = Buffer.from(process.env.ADMIN_SIGNUP_INVITE_CODE || "");
+      const suppliedInvite = Buffer.from(typeof inviteCode === "string" ? inviteCode : "");
+      const matchesInvite = configuredInvite.length > 0 && suppliedInvite.length === configuredInvite.length
+        && timingSafeEqual(suppliedInvite, configuredInvite);
+      if (!matchesInvite) return res.status(403).json({ success: false, message: "A valid administrator invite code is required." });
+    }
 
     if (!name || !email || !mobile || !password) {
       return res.status(400).json({
@@ -225,6 +233,7 @@ router.post("/signup-send-otp", async (req, res) => {
       name: cleanName,
       email: cleanEmail,
       mobile: cleanMobile,
+      role,
       expiresAt: Date.now() + OTP_EXPIRY,
       resendAvailableAt: Date.now() + OTP_RESEND_COOLDOWN,
       attempts: 0,
@@ -271,7 +280,11 @@ router.post("/signup-send-otp", async (req, res) => {
       message: "Server error while sending signup OTP.",
     });
   }
-});
+}
+
+router.post("/signup-send-otp", (req, res) => sendSignupOtp(req, res, "customer"));
+router.post("/driver-signup-send-otp", (req, res) => sendSignupOtp(req, res, "driver"));
+router.post("/admin-signup-send-otp", (req, res) => sendSignupOtp(req, res, "admin"));
 
 // ========================================
 // SIGNUP - STEP 2
@@ -363,9 +376,10 @@ router.post("/verify-otp-signup", async (req, res) => {
         name,
         email,
         mobile,
-        password_hash
+        password_hash,
+        role
       )
-      VALUES ($1, $2, $3, $4)
+      VALUES ($1, $2, $3, $4, $5)
       RETURNING id, name, email, mobile, role
       `,
       [
@@ -373,6 +387,7 @@ router.post("/verify-otp-signup", async (req, res) => {
         pendingUser.email,
         pendingUser.mobile,
         pendingUser.passwordHash,
+        pendingUser.role || "customer",
       ]
     );
 

@@ -5,8 +5,10 @@ import { CarFront } from "lucide-react";
 import AuthScenicPanel from "../components/AuthScenicPanel";
 import OtpCodeInput from "../components/OtpCodeInput";
 
-export default function SignUp() {
+export default function SignUp({ signupRole = "customer" }) {
   const navigate = useNavigate();
+  const signinPath = signupRole === "driver" ? "/driver/signin" : signupRole === "admin" ? "/admin/signin" : "/signin";
+  const roleLabel = signupRole === "driver" ? "driver" : signupRole === "admin" ? "administrator" : "customer";
 
   const [form, setForm] = useState({
     name: "",
@@ -14,6 +16,7 @@ export default function SignUp() {
     mobile: "",
     password: "",
     confirmPassword: "",
+    inviteCode: "",
   });
 
   const [otp, setOtp] = useState("");
@@ -42,7 +45,7 @@ export default function SignUp() {
     setError("");
     setSuccess("");
 
-    if (!form.name || !form.email || !form.mobile || !form.password || !form.confirmPassword) {
+    if (!form.name || !form.email || !form.mobile || !form.password || !form.confirmPassword || (signupRole === "admin" && !form.inviteCode)) {
       setError("Please fill in your name, email, mobile number, and password.");
       return;
     }
@@ -70,11 +73,13 @@ export default function SignUp() {
     setLoading(true);
 
     try {
-      const response = await API.post("/auth/signup-send-otp", {
+      const endpoint = signupRole === "driver" ? "/auth/driver-signup-send-otp" : signupRole === "admin" ? "/auth/admin-signup-send-otp" : "/auth/signup-send-otp";
+      const response = await API.post(endpoint, {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         mobile: form.mobile.trim(),
         password: form.password,
+        ...(signupRole === "admin" ? { inviteCode: form.inviteCode } : {}),
       });
 
       setSuccess(response.data.message || "OTP sent successfully to your email.");
@@ -128,7 +133,7 @@ export default function SignUp() {
       }
 
       setTimeout(() => {
-        navigate("/dashboard");
+        navigate(signupRole === "driver" ? "/driver" : signupRole === "admin" ? "/admin" : "/dashboard");
       }, 1000);
 
     } catch (err) {
@@ -146,11 +151,13 @@ export default function SignUp() {
     setSuccess("");
     setLoading(true);
     try {
-      const response = await API.post("/auth/signup-send-otp", {
+      const endpoint = signupRole === "driver" ? "/auth/driver-signup-send-otp" : signupRole === "admin" ? "/auth/admin-signup-send-otp" : "/auth/signup-send-otp";
+      const response = await API.post(endpoint, {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         mobile: form.mobile.trim(),
         password: form.password,
+        ...(signupRole === "admin" ? { inviteCode: form.inviteCode } : {}),
       });
       setOtp("");
       setResendSeconds(response.data.resendAfterSeconds || 30);
@@ -178,12 +185,12 @@ export default function SignUp() {
             <span className="auth-brand-mark"><CarFront size={20} /></span>Go<span style={styles.logoSpan}>Trip</span>
           </div>
           <h1 style={styles.h1}>
-            {isOtpStep ? "Verify Email OTP" : "Create your account"}
+            {isOtpStep ? "Verify Email OTP" : signupRole === "customer" ? "Create your account" : `Create ${roleLabel} account`}
           </h1>
           <p style={styles.p}>
             {isOtpStep
               ? `Enter the 6-digit code sent to ${form.email}`
-              : "Sign up to book your outstation journey"}
+              : signupRole === "customer" ? "Sign up to book your outstation journey" : `Create your GoTrip ${roleLabel} account`}
           </p>
         </div>
 
@@ -205,6 +212,11 @@ export default function SignUp() {
               onChange={handleChange}
               disabled={loading}
             />
+
+            {signupRole === "admin" && <>
+              <label style={styles.label}>Administrator Invite Code</label>
+              <input style={styles.input} type="password" name="inviteCode" autoComplete="one-time-code" placeholder="Enter your private invite code" value={form.inviteCode} onChange={handleChange} disabled={loading} required />
+            </>}
 
             <label style={styles.label}>Email Address (Required for OTP)</label>
             <input
@@ -310,7 +322,7 @@ export default function SignUp() {
             <button
               type="button"
               style={styles.switchButton}
-              onClick={() => navigate("/signin")}
+              onClick={() => navigate(signinPath)}
               disabled={loading}
             >
               Sign In

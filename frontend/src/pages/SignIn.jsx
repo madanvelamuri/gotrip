@@ -5,8 +5,10 @@ import { CarFront } from "lucide-react";
 import AuthScenicPanel from "../components/AuthScenicPanel";
 import OtpCodeInput from "../components/OtpCodeInput";
 
-export default function SignIn() {
+export default function SignIn({ expectedRole = null }) {
   const navigate = useNavigate();
+  const roleLabel = expectedRole === "driver" ? "Driver" : expectedRole === "admin" ? "Admin" : "";
+  const signupPath = expectedRole === "driver" ? "/driver/signup" : expectedRole === "admin" ? "/admin/signup" : "/signup";
 
   const [view, setView] = useState("signin"); // signin | signin-otp | forgot | reset
   const [signInMethod, setSignInMethod] = useState("password");
@@ -46,6 +48,10 @@ export default function SignIn() {
       role: (loggedInUser.role || "customer").toLowerCase(),
     };
 
+    if (expectedRole && normalizedUser.role !== expectedRole) {
+      throw new Error(`This account does not have ${roleLabel.toLowerCase()} access.`);
+    }
+
     localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(normalizedUser));
     setSuccessMsg("Sign in successful! Redirecting...");
@@ -75,7 +81,7 @@ export default function SignIn() {
 
     } catch (err) {
       console.error("Sign-in error:", err);
-      setError(err.response?.data?.message || "Invalid credentials. Please try again.");
+      setError(err.response?.data?.message || err.message || "Invalid credentials. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -127,7 +133,7 @@ export default function SignIn() {
       });
       completeSignIn(response);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not verify the code. Please try again.");
+      setError(err.response?.data?.message || err.message || "Could not verify the code. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -211,14 +217,14 @@ export default function SignIn() {
             <span className="auth-brand-mark"><CarFront size={20} /></span>Go<span style={styles.logoSpan}>Trip</span>
           </div>
           <h1 style={styles.h1}>
-            {view === "signin" && signInMethod === "password" && "Welcome Back"}
+            {view === "signin" && signInMethod === "password" && (roleLabel ? `${roleLabel} sign in` : "Welcome Back")}
             {view === "signin" && signInMethod === "otp" && "Sign in with email code"}
             {view === "signin-otp" && "Check your inbox"}
             {view === "forgot" && "Reset Password"}
             {view === "reset" && "Enter New Password"}
           </h1>
           <p style={styles.p}>
-            {view === "signin" && signInMethod === "password" && "Sign in securely with your email/mobile and password"}
+            {view === "signin" && signInMethod === "password" && (roleLabel ? `Sign in to your GoTrip ${roleLabel.toLowerCase()} account` : "Sign in securely with your email/mobile and password")}
             {view === "signin" && signInMethod === "otp" && "Get a secure one-time code sent to your account email"}
             {view === "signin-otp" && <>Enter the six-digit code sent to <strong>{loginInput}</strong></>}
             {view === "forgot" && "Enter your email to receive a password reset code"}
@@ -413,7 +419,7 @@ export default function SignIn() {
             <button
               type="button"
               style={styles.switchButton}
-              onClick={() => navigate("/signup")}
+              onClick={() => navigate(signupPath)}
               disabled={loading}
             >
               Sign Up

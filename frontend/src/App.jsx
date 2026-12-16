@@ -30,7 +30,7 @@ function AdminRoute({ children }) {
   if (!token) {
     return (
       <Navigate
-        to="/signin"
+        to="/admin/signin"
         replace
       />
     );
@@ -55,7 +55,7 @@ function AdminRoute({ children }) {
 function DriverRoute({ children }) {
   const token = localStorage.getItem("token");
   const user = JSON.parse(localStorage.getItem("user") || "null");
-  if (!token) return <Navigate to="/signin" replace />;
+  if (!token) return <Navigate to="/driver/signin" replace />;
   if ((user?.role || "customer").toLowerCase() !== "driver") return <Navigate to="/dashboard" replace />;
   return children;
 }
@@ -124,6 +124,12 @@ function App() {
           path="/signup"
           element={<SignUp />}
         />
+
+        {/* Staff account pages are direct-link only; they are not shown in customer navigation. */}
+        <Route path="/driver/signin" element={<SignIn expectedRole="driver" />} />
+        <Route path="/driver/signup" element={<SignUp signupRole="driver" />} />
+        <Route path="/admin/signin" element={<SignIn expectedRole="admin" />} />
+        <Route path="/admin/signup" element={<SignUp signupRole="admin" />} />
 
         {/* =========================
             CUSTOMER DASHBOARD
