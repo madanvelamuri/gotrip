@@ -4,7 +4,7 @@ import { randomInt } from "crypto";
 import pool from "../db.js";
 import { authenticate } from "../middleware/auth.js";
 import { calculateFare } from "../utils/fare.js";
-import { renderNoticeEmail, renderNoticeText, sendEmail, sendEmailSafely } from "../services/emailService.js";
+import { getAppUrl, renderNoticeEmail, renderNoticeText, sendEmail, sendEmailSafely } from "../services/emailService.js";
 import { processExpiredBookings } from "../services/bookingLifecycleService.js";
 import { splitTravelSchedule } from "../services/travelSchedule.js";
 
@@ -524,7 +524,8 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
       { label: "Cancellation reason", value: cancellationReason },
     ];
     const note = "No advance payment was collected, so no refund is due. A ₹200 cancellation fee applies only when a booking is cancelled within 2 hours of booking.";
-    const text = renderNoticeText({ intro, rows, note });
+    const actions = [{ label: "Rebook Now", url: getAppUrl("dashboard") }];
+    const text = renderNoticeText({ intro, rows, note, actions });
     if (customer?.email) {
       void sendEmailSafely({
         to: customer.email,
@@ -536,6 +537,7 @@ router.patch("/:id/cancel", authenticate, async (req, res) => {
           intro,
           rows,
           note,
+          actions,
         }),
       }, "Customer booking cancellation email");
     }

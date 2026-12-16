@@ -1,5 +1,5 @@
 import pool from "../db.js";
-import { renderNoticeEmail, renderNoticeText, sendEmailSafely } from "./emailService.js";
+import { getAppUrl, renderNoticeEmail, renderNoticeText, sendEmailSafely } from "./emailService.js";
 
 let lifecycleRun;
 
@@ -113,13 +113,19 @@ async function processExpiredBookingsOnce() {
             ? "A payment is recorded for this booking, but we could not queue its refund automatically. Please contact GoTrip Support so we can review it promptly. We’re sorry for the inconvenience."
             : "No payment was collected for this booking, so no refund is due. If you believe a payment was taken, please contact GoTrip Support and we’ll check it promptly.")
       : "We hope you had a pleasant journey. Thank you for choosing GoTrip.";
-    const text = renderNoticeText({ intro, rows, note });
+    const actions = wasPending
+      ? [{ label: "Rebook Now", url: getAppUrl("dashboard") }]
+      : [
+          { label: "Rate Your Trip", url: getAppUrl("dashboard?feedback=1") },
+          { label: "Book Again", url: getAppUrl("dashboard") },
+        ];
+    const text = renderNoticeText({ intro, rows, note, actions });
     if (booking.email) {
       void sendEmailSafely({
         to: booking.email,
         subject: wasPending ? `GoTrip booking cancelled · ${booking.booking_reference}` : `GoTrip trip completed · ${booking.booking_reference}`,
         text,
-        html: renderNoticeEmail({ label: "Booking update", title: wasPending ? "We’re sorry — your booking was cancelled" : "Your GoTrip trip is complete", intro, rows, note }),
+        html: renderNoticeEmail({ label: "Booking update", title: wasPending ? "We’re sorry — your booking was cancelled" : "Your GoTrip trip is complete", intro, rows, note, actions }),
       }, "Automatic booking lifecycle email");
     }
     if (booking.refund_queued && process.env.SUPPORT_EMAIL?.trim()) {

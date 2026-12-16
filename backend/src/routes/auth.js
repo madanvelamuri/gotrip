@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import pool from "../db.js";
 import { randomInt } from "crypto";
-import { escapeHtml, getSupportPhone, sendEmail } from "../services/emailService.js";
+import { escapeHtml, getSupportEmail, sendEmail } from "../services/emailService.js";
 
 const router = express.Router();
 
@@ -80,13 +80,12 @@ async function sendOTPEmail(email, otp, purpose = "signup") {
       ? "Use this one-time code to securely sign in to your GoTrip account."
       : "Enter this one-time code to finish creating your GoTrip account.";
   const expiry = isReset ? "10 minutes" : "5 minutes";
-  const supportPhone = getSupportPhone();
-  const supportPhoneHref = supportPhone.replace(/[^+\d]/g, "");
+  const supportEmail = getSupportEmail();
   const text = isReset
-    ? `Hello,\n\nUse this one-time code to reset your GoTrip password: ${otp}\n\nThis code expires in ${expiry}. If you didn't request a password reset, you can ignore this email.\n\nNeed help? Contact GoTrip Support at ${supportPhone}.\nGoTrip Support | gotriptravel.in`
+    ? `Hello,\n\nUse this one-time code to reset your GoTrip password: ${otp}\n\nThis code expires in ${expiry}. If you didn't request a password reset, you can ignore this email.\n\nFor help, email ${supportEmail} or WhatsApp us at https://wa.me/918465826241.\nGoTrip Support | gotriptravel.in`
     : isSignIn
-      ? `Hello,\n\nUse this one-time code to securely sign in to GoTrip: ${otp}\n\nThis code expires in ${expiry}. If you didn't request this code, you can ignore this email.\n\nNeed help? Contact GoTrip Support at ${supportPhone}.\nGoTrip Support | gotriptravel.in`
-      : `Hello,\n\nUse this one-time code to verify your email and finish creating your GoTrip account: ${otp}\n\nThis code expires in ${expiry}. If you didn't create a GoTrip account, you can ignore this email.\n\nNeed help? Contact GoTrip Support at ${supportPhone}.\nGoTrip Support | gotriptravel.in`;
+      ? `Hello,\n\nUse this one-time code to securely sign in to GoTrip: ${otp}\n\nThis code expires in ${expiry}. If you didn't request this code, you can ignore this email.\n\nFor help, email ${supportEmail} or WhatsApp us at https://wa.me/918465826241.\nGoTrip Support | gotriptravel.in`
+      : `Hello,\n\nUse this one-time code to verify your email and finish creating your GoTrip account: ${otp}\n\nThis code expires in ${expiry}. If you didn't create a GoTrip account, you can ignore this email.\n\nFor help, email ${supportEmail} or WhatsApp us at https://wa.me/918465826241.\nGoTrip Support | gotriptravel.in`;
   const html = `
     <div style="margin:0;background:#f3f6f4;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#17251f;">
       <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #dfe8e2;border-radius:16px;overflow:hidden;">
@@ -103,7 +102,7 @@ async function sendOTPEmail(email, otp, purpose = "signup") {
           <p style="margin:18px 0 0;color:#718078;font-size:13px;line-height:1.6;">If you didn’t ${isReset ? "request a password reset" : isSignIn ? "request this sign-in code" : "create a GoTrip account"}, you can safely ignore this email.</p>
         </td></tr>
         <tr><td style="padding:18px 32px;border-top:1px solid #e7eee9;color:#68776d;font-size:12px;line-height:1.7;">
-          Need help? Contact GoTrip Support at <a href="tel:${escapeHtml(supportPhoneHref)}" style="color:#145c43;font-weight:700;text-decoration:none;">${escapeHtml(supportPhone)}</a>.<br>
+          For more help, write to <a href="mailto:${escapeHtml(supportEmail)}" style="color:#145c43;font-weight:700;text-decoration:none;">${escapeHtml(supportEmail)}</a> or <a href="https://wa.me/918465826241" style="color:#145c43;font-weight:700;text-decoration:none;">WhatsApp us</a>.<br>
           <strong style="color:#1c3024;">GoTrip Support</strong> · <a href="https://gotriptravel.in" style="color:#145c43;text-decoration:none;">gotriptravel.in</a>
         </td></tr>
       </table>

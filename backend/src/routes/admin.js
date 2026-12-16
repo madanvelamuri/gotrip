@@ -5,7 +5,7 @@ import {
   authenticate,
   authorizeAdmin,
 } from "../middleware/auth.js";
-import { renderNoticeEmail, renderNoticeText, sendEmailSafely } from "../services/emailService.js";
+import { getAppUrl, renderNoticeEmail, renderNoticeText, sendEmailSafely } from "../services/emailService.js";
 import { processExpiredBookings } from "../services/bookingLifecycleService.js";
 
 const router = express.Router();
@@ -41,12 +41,20 @@ async function notifyBookingCustomer(booking, { subject, title, intro, statusLab
       { label: "Pickup", value: booking.travel_date ? `${booking.travel_date}${booking.travel_time ? ` · ${String(booking.travel_time).slice(0, 5)}` : ""} (India time)` : "To be confirmed" },
     ];
     const greeting = `Hi ${customer.name || "traveller"}, ${intro}`;
-    const text = renderNoticeText({ intro: greeting, rows });
+    const actions = statusValue === "cancelled"
+      ? [{ label: "Rebook Now", url: getAppUrl("dashboard") }]
+      : statusValue === "completed"
+        ? [
+            { label: "Rate Your Trip", url: getAppUrl("dashboard?feedback=1") },
+            { label: "Book Again", url: getAppUrl("dashboard") },
+          ]
+        : [];
+    const text = renderNoticeText({ intro: greeting, rows, actions });
     await sendEmailSafely({
       to: customer.email,
       subject,
       text,
-      html: renderNoticeEmail({ label: "Booking update", title, intro: greeting, rows }),
+      html: renderNoticeEmail({ label: "Booking update", title, intro: greeting, rows, actions }),
     }, "Booking status email");
   } catch (error) {
     console.error("Booking status email lookup failed:", error.message);

@@ -19,19 +19,30 @@ export function getSupportPhone() {
   return process.env.SUPPORT_PHONE?.trim() || "+91 84658 26241";
 }
 
-export function renderNoticeText({ intro, rows = [], note }) {
-  const supportPhone = getSupportPhone();
+export function getSupportEmail() {
+  return process.env.SUPPORT_CONTACT_EMAIL?.trim() || "support@gotriptravel.in";
+}
+
+export function getAppUrl(path = "") {
+  const appUrl = (process.env.FRONTEND_URL?.trim() || "https://gotriptravel.in").replace(/\/+$/, "");
+  return `${appUrl}/${String(path).replace(/^\/+/, "")}`;
+}
+
+const SUPPORT_WHATSAPP_URL = "https://wa.me/918465826241";
+
+export function renderNoticeText({ intro, rows = [], note, actions = [] }) {
   return [
     intro,
     ...rows.map((row) => `${row.label}: ${row.value}`),
     ...(note ? [note] : []),
+    ...actions.map((action) => `${action.label}: ${action.url}`),
     "",
-    `Need help? Reply to this email or call GoTrip Support at ${supportPhone}.`,
+    `For more help, write to ${getSupportEmail()} or WhatsApp us at ${SUPPORT_WHATSAPP_URL}.`,
     "GoTrip Support | gotriptravel.in",
   ].join("\n");
 }
 
-export function renderNoticeEmail({ label = "GoTrip update", title, intro, rows = [], note = "If you need help, reply to this email and our team will assist you." }) {
+export function renderNoticeEmail({ label = "GoTrip update", title, intro, rows = [], note, actions = [] }) {
   const rowMarkup = rows.map(({ label: rowLabel, value }) => `
     <tr>
       <td style="width:36%;padding:10px 12px;border-bottom:1px solid #e7eee9;color:#68776d;font-size:13px;vertical-align:top;">${escapeHtml(rowLabel)}</td>
@@ -39,6 +50,11 @@ export function renderNoticeEmail({ label = "GoTrip update", title, intro, rows 
     </tr>`).join("");
   const supportPhone = getSupportPhone();
   const phoneHref = supportPhone.replace(/[^+\d]/g, "");
+  const actionMarkup = actions.length ? `
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0;border-collapse:collapse;">
+      <tr>${actions.map((action) => `<td style="padding:0 8px 8px 0;"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#145c43;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">${escapeHtml(action.label)}</a></td>`).join("")}</tr>
+    </table>` : "";
+  const supportEmail = getSupportEmail();
 
   return `
     <div style="margin:0;background:#f3f6f4;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#17251f;">
@@ -49,10 +65,11 @@ export function renderNoticeEmail({ label = "GoTrip update", title, intro, rows 
           <h1 style="margin:0 0 12px;color:#17251f;font-size:24px;line-height:1.3;">${escapeHtml(title)}</h1>
           <p style="margin:0 0 20px;color:#52645a;font-size:14px;line-height:1.65;">${escapeHtml(intro)}</p>
           ${rows.length ? `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border:1px solid #e1eae3;border-radius:10px;border-spacing:0;overflow:hidden;">${rowMarkup}</table>` : ""}
-          <p style="margin:20px 0 0;color:#718078;font-size:12px;line-height:1.6;">${escapeHtml(note)}</p>
+          ${note ? `<p style="margin:20px 0 0;color:#718078;font-size:12px;line-height:1.6;">${escapeHtml(note)}</p>` : ""}
+          ${actionMarkup}
         </td></tr>
         <tr><td style="padding:18px 30px;border-top:1px solid #e7eee9;color:#68776d;font-size:12px;line-height:1.7;">
-          Need help? Reply to this email or call <a href="tel:${escapeHtml(phoneHref)}" style="color:#145c43;font-weight:700;text-decoration:none;">${escapeHtml(supportPhone)}</a>.<br>
+          For more help, write to <a href="mailto:${escapeHtml(supportEmail)}" style="color:#145c43;font-weight:700;text-decoration:none;">${escapeHtml(supportEmail)}</a>, call <a href="tel:${escapeHtml(phoneHref)}" style="color:#145c43;font-weight:700;text-decoration:none;">${escapeHtml(supportPhone)}</a>, or <a href="${SUPPORT_WHATSAPP_URL}" style="color:#145c43;font-weight:700;text-decoration:none;">WhatsApp us</a>.<br>
           <strong style="color:#1c3024;">GoTrip Support</strong> · <a href="https://gotriptravel.in" style="color:#145c43;text-decoration:none;">gotriptravel.in</a>
         </td></tr>
       </table>
@@ -61,6 +78,7 @@ export function renderNoticeEmail({ label = "GoTrip update", title, intro, rows 
 
 export async function sendEmail({ to, subject, text, html, replyTo }) {
   const provider = getProvider();
+  const effectiveReplyTo = replyTo || getSupportEmail();
 
   if (provider === "resend") {
     const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -75,7 +93,7 @@ export async function sendEmail({ to, subject, text, html, replyTo }) {
       subject,
       text,
       html,
-      ...(replyTo ? { replyTo } : {}),
+      replyTo: effectiveReplyTo,
     });
     if (error) throw error;
     return { provider, id: data?.id };
@@ -107,7 +125,7 @@ export async function sendEmail({ to, subject, text, html, replyTo }) {
       : port === 465,
     ...(user ? { auth: { user, pass } } : {}),
   });
-  await transporter.sendMail({ from, to, subject, text, html, ...(replyTo ? { replyTo } : {}) });
+  await transporter.sendMail({ from, to, subject, text, html, replyTo: effectiveReplyTo });
   return { provider };
 }
 

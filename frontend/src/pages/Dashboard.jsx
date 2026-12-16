@@ -313,6 +313,12 @@ export default function Dashboard() {
   const [successActionCallback, setSuccessActionCallback] = useState(null);
 
   useEffect(() => {
+    if (new URLSearchParams(location.search).get("feedback") !== "1") return;
+    setShowFeedbackModal(true);
+    navigate(location.pathname, { replace: true });
+  }, [location.pathname, location.search, navigate]);
+
+  useEffect(() => {
     if (bookingOtpCooldown <= 0) return undefined;
     const timer = window.setTimeout(() => setBookingOtpCooldown((seconds) => seconds - 1), 1000);
     return () => window.clearTimeout(timer);
