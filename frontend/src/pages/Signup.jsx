@@ -215,7 +215,7 @@ export default function SignUp({ signupRole = "customer" }) {
 
             {signupRole === "admin" && <>
               <label style={styles.label}>Administrator Invite Code</label>
-              <input style={styles.input} type="password" name="inviteCode" autoComplete="one-time-code" placeholder="Enter your private invite code" value={form.inviteCode} onChange={handleChange} disabled={loading} required />
+              <input style={styles.input} type="password" name="inviteCode" autoComplete="one-time-code" placeholder="Enter your private invite code (optional)" value={form.inviteCode} onChange={handleChange} disabled={loading} />
             </>}
 
             <label style={styles.label}>Email Address (Required for OTP)</label>
