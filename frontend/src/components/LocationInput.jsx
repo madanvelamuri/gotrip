@@ -195,6 +195,7 @@ export default function LocationInput({
           {showCurrentLocation && (
             <>
               <li
+                className="location-current-item"
                 style={styles.currentLocationItem}
                 onClick={handleUseCurrentLocation}
                 onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#eff6ff")}
@@ -215,6 +216,7 @@ export default function LocationInput({
               onlineSuggestions.map((place, index) => (
                 <li
                   key={`${place.label}-${index}`}
+                  className="location-result-item"
                   style={styles.dropdownItem}
                   onClick={() => handleSelectLocation(place)}
                   onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#f1f5f9")}
@@ -225,6 +227,7 @@ export default function LocationInput({
               ))
             ) : query.length >= 2 ? (
               <li
+                className="location-result-item"
                 style={styles.dropdownItem}
                 onClick={() => handleSelectLocation(query)}
               >

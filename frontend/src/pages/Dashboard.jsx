@@ -1007,7 +1007,7 @@ export default function Dashboard() {
 
       {showTermsModal && (
         <div style={styles.modalOverlay} onClick={closeTermsModal}>
-          <div style={{ ...styles.modalCard, maxWidth: "600px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="customer-modal-card dashboard-terms-modal" style={{ ...styles.modalCard, maxWidth: "600px" }} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalEyebrow}>PLEASE REVIEW BEFORE BOOKING</span>
@@ -1015,7 +1015,7 @@ export default function Dashboard() {
               </div>
               <button type="button" style={styles.closeModalButton} onClick={closeTermsModal}>✕</button>
             </div>
-            <div style={styles.modalBody}>
+            <div className="dashboard-terms-body" style={styles.modalBody}>
               <div style={styles.ruleSection}>
                 <h4 style={styles.ruleTitle}>🚘 Driver Accommodation for Trips Over 24 Hours</h4>
                 <ul style={styles.ruleList}>
@@ -1133,7 +1133,7 @@ export default function Dashboard() {
               </div>
               <button type="button" style={styles.closeModalButton} onClick={closeBookingOtpModal} disabled={bookingVehicle !== null}>✕</button>
             </div>
-            <div style={{ ...styles.modalBody, alignItems: "center", textAlign: "center" }}>
+            <div className="booking-otp-body" style={{ ...styles.modalBody, alignItems: "center", textAlign: "center" }}>
               <div className="booking-otp-icon"><ShieldCheck size={26} /></div>
               <p className="booking-otp-copy">We sent a 6-digit verification code to <strong>{user?.email || "your email"}</strong>. Enter it to submit your booking. No advance payment is required.</p>
               <OtpCodeInput value={bookingOtp} onChange={(value) => { setBookingOtp(value); if (bookingOtpError) setBookingOtpError(""); }} disabled={bookingVehicle !== null} label="Booking verification code" autoFocus />
