@@ -30,6 +30,9 @@ export default function DriverDashboard() {
   const [documents, setDocuments] = useState([]);
   const [cancelReasons, setCancelReasons] = useState({});
   const [uploadingDocument, setUploadingDocument] = useState("");
+  const [checkpointDialog, setCheckpointDialog] = useState(null);
+  const [stopReason, setStopReason] = useState("");
+  const [reportingStop, setReportingStop] = useState(false);
 
   const loadDashboard = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -86,11 +89,31 @@ export default function DriverDashboard() {
       const response = await API.patch(endpoint, isDecision ? { decision: action } : { status: action });
       const finalFare = response.data?.fare ?? ride.total_fare;
       setNotice(action === "accepted" ? "Ride accepted." : action === "rejected" ? "Ride request declined." : action === "arrived" ? "Arrival recorded." : action === "started" ? "Trip started." : action === "customer_not_found" ? "Support has been notified that the customer was not found." : `Trip completed. Fare: ${money(finalFare)}.`);
+      setCheckpointDialog(null);
+      setStopReason("");
       await loadDashboard();
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Could not update this ride.");
     } finally {
       setBusy("");
+    }
+  }
+
+  async function reportCustomerStop() {
+    const reason = stopReason.trim();
+    if (reason.length < 5) return setError("Please enter a reason of at least 5 characters.");
+    setReportingStop(true);
+    setError("");
+    try {
+      const { ride, checkpoint } = checkpointDialog;
+      const response = await API.post(`/driver/bookings/${ride.id}/stop-request`, { checkpoint, reason });
+      setNotice(response.data?.message || "Stop request sent to GoTrip Support.");
+      setCheckpointDialog(null);
+      setStopReason("");
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not send the stop request.");
+    } finally {
+      setReportingStop(false);
     }
   }
 
@@ -165,12 +188,12 @@ export default function DriverDashboard() {
                 <button type="button" className="driver-action-secondary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "rejected")}>{busy === `${ride.id}:rejected` ? "Declining…" : "REJECT"}</button>
               </>}
               {["accepted", "arrived", "started"].includes(ride.driver_status) && <a className="driver-action-navigation" href={mapsUrl(ride)} target="_blank" rel="noreferrer">NAVIGATE</a>}
-              {ride.driver_status === "accepted" && <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "arrived")}>{busy === `${ride.id}:arrived` ? "Updating…" : "I HAVE ARRIVED"}</button>}
+              {ride.driver_status === "accepted" && <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => { setError(""); setCheckpointDialog({ ride, checkpoint: "pickup" }); }}>{busy === `${ride.id}:arrived` ? "Updating…" : "I HAVE ARRIVED"}</button>}
               {ride.driver_status === "arrived" && <>
                 <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "started")}>{busy === `${ride.id}:started` ? "Starting…" : "TRIP STARTED"}</button>
                 <button type="button" className="driver-action-secondary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "customer_not_found")}>{busy === `${ride.id}:customer_not_found` ? "Reporting…" : "CUSTOMER NOT FOUND"}</button>
               </>}
-              {ride.driver_status === "started" && <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => updateRide(ride, "completed")}>{busy === `${ride.id}:completed` ? "Finishing…" : `TRIP COMPLETED · ${money(ride.total_fare)}`}</button>}
+              {ride.driver_status === "started" && <button type="button" className="driver-action-primary" disabled={Boolean(busy)} onClick={() => { setError(""); setCheckpointDialog({ ride, checkpoint: "dropoff" }); }}>{busy === `${ride.id}:completed` ? "Finishing…" : `TRIP COMPLETED · ${money(ride.total_fare)}`}</button>}
             </div>
             {ride.customer_name && <p className="driver-customer-name">Customer: <strong>{ride.customer_name}</strong></p>}
             {ride.customer_mobile && ride.driver_status !== "completed" && <a className="driver-customer-phone" href={`tel:${ride.customer_mobile}`}>Call customer · {ride.customer_mobile}</a>}
@@ -187,6 +210,24 @@ export default function DriverDashboard() {
           </article>
         ))}
       </section>
+      {checkpointDialog && <div className="driver-checkpoint-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !reportingStop) { setCheckpointDialog(null); setStopReason(""); } }}>
+        <section className="driver-checkpoint-modal" role="dialog" aria-modal="true" aria-labelledby="driver-checkpoint-title">
+          <span className="driver-checkpoint-eyebrow">TRIP CHECKPOINT</span>
+          <h2 id="driver-checkpoint-title">{checkpointDialog.checkpoint === "pickup" ? "Have you reached the customer’s pickup location?" : "Have you reached the customer’s drop-off location?"}</h2>
+          <p>{checkpointDialog.checkpoint === "pickup" ? "Confirm only when you are safely at the pickup point. The customer can then be marked as arrived." : "Confirm only after you and the customer have reached the booked destination."}</p>
+          <div className="driver-checkpoint-actions">
+            <button type="button" className="driver-action-primary" disabled={Boolean(busy) || reportingStop} onClick={() => updateRide(checkpointDialog.ride, checkpointDialog.checkpoint === "pickup" ? "arrived" : "completed")}>{checkpointDialog.checkpoint === "pickup" ? "YES, I’M AT PICKUP" : "YES, AT DROP-OFF · COMPLETE TRIP"}</button>
+            <button type="button" className="driver-action-secondary" disabled={Boolean(busy) || reportingStop} onClick={() => { setError(""); setCheckpointDialog((current) => ({ ...current, showReason: true })); }}>Customer asked to stop? Add a reason</button>
+          </div>
+          {checkpointDialog.showReason && <div className="driver-stop-reason">
+            <label htmlFor="driver-stop-reason">Reason for the customer-requested stop</label>
+            <textarea id="driver-stop-reason" value={stopReason} maxLength={500} rows={3} placeholder="Briefly explain what the customer requested…" onChange={(event) => setStopReason(event.target.value)} />
+            <button type="button" className="driver-action-primary" disabled={reportingStop || Boolean(busy)} onClick={reportCustomerStop}>{reportingStop ? "Sending to support…" : "SEND REASON TO SUPPORT"}</button>
+            <small>GoTrip Support will be notified. Wait for guidance before continuing.</small>
+          </div>}
+          <button type="button" className="driver-checkpoint-close" disabled={reportingStop} onClick={() => { setCheckpointDialog(null); setStopReason(""); }}>Go back</button>
+        </section>
+      </div>}
       <section className="driver-documents">
         <div className="driver-section-heading"><div><span>DRIVER VERIFICATION</span><h2>Your documents</h2></div></div>
         <p>Files are encrypted before storage and can only be accessed by you and GoTrip admins. Accepted formats: JPG, PNG, WebP, or PDF; up to 5 MB each.</p>

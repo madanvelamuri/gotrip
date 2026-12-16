@@ -178,6 +178,45 @@ router.patch("/bookings/:id/status", ...driverAccess, async (req, res) => {
   }
 });
 
+router.post("/bookings/:id/stop-request", ...driverAccess, async (req, res) => {
+  const checkpoint = String(req.body?.checkpoint || "").toLowerCase();
+  const reason = String(req.body?.reason || "").trim();
+  const allowed = { pickup: "arrived", dropoff: "started" };
+  if (!allowed[checkpoint]) return res.status(400).json({ message: "Choose pickup or drop-off." });
+  if (reason.length < 5 || reason.length > 500) return res.status(400).json({ message: "Please enter a reason of 5 to 500 characters." });
+  try {
+    const bookingResult = await pool.query(`
+      SELECT booking_reference FROM public.bookings
+      WHERE id = $1 AND assigned_driver_id = $2 AND driver_status = $3
+        AND status = 'confirmed'
+    `, [req.params.id, req.user.id, allowed[checkpoint]]);
+    if (!bookingResult.rows.length) return res.status(409).json({ message: "This stop report is not available at the current trip stage." });
+    const bookingReference = bookingResult.rows[0].booking_reference;
+    const ticket = await pool.query(`
+      INSERT INTO public.support_tickets (user_id, booking_reference, subject, message, status)
+      VALUES ($1, $2, $3, $4, 'open') RETURNING id
+    `, [req.user.id, bookingReference, `Customer requested a stop · ${checkpoint}`, `Driver reports that the customer requested a stop at the ${checkpoint}. Reason: ${reason}`]);
+    const rows = [
+      { label: "Ticket reference", value: `TK-${ticket.rows[0].id}` },
+      { label: "Booking ID", value: bookingReference },
+      { label: "Checkpoint", value: checkpoint === "pickup" ? "Pickup" : "Drop-off" },
+      { label: "Driver reason", value: reason },
+    ];
+    if (process.env.SUPPORT_EMAIL?.trim()) {
+      void sendEmailSafely({
+        to: process.env.SUPPORT_EMAIL.trim(),
+        subject: `Customer requested a stop · ${bookingReference}`,
+        text: renderNoticeText({ intro: "A driver reported a customer-requested stop. Please review and follow up.", rows }),
+        html: renderNoticeEmail({ label: "Driver support request", title: "Customer requested a stop", intro: "A driver reported a customer-requested stop. Please review and follow up.", rows }),
+      }, "Driver stop request alert");
+    }
+    return res.status(201).json({ success: true, message: "Stop request sent to GoTrip Support. Please wait for guidance before continuing." });
+  } catch (error) {
+    console.error("DRIVER STOP REQUEST ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to send the stop request. Please contact GoTrip Support." });
+  }
+});
+
 router.post("/bookings/:id/cancellation-request", ...driverAccess, async (req, res) => {
   const reason = String(req.body?.reason || "").trim();
   if (reason.length < 5 || reason.length > 500) return res.status(400).json({ message: "Enter a reason between 5 and 500 characters." });
