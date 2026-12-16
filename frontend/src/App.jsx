@@ -16,6 +16,7 @@ import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
 import SignIn from "./pages/SignIn";
 import SignUp from "./pages/Signup";
+import DriverDashboard from "./pages/DriverDashboard";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -48,6 +49,14 @@ function AdminRoute({ children }) {
     );
   }
 
+  return children;
+}
+
+function DriverRoute({ children }) {
+  const token = localStorage.getItem("token");
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+  if (!token) return <Navigate to="/signin" replace />;
+  if ((user?.role || "customer").toLowerCase() !== "driver") return <Navigate to="/dashboard" replace />;
   return children;
 }
 
@@ -176,6 +185,8 @@ function App() {
             </AdminRoute>
           }
         />
+
+        <Route path="/driver" element={<DriverRoute><DriverDashboard /></DriverRoute>} />
 
         {/* =========================
             UNKNOWN PAGE

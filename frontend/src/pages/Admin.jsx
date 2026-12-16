@@ -8,6 +8,8 @@ export default function Admin() {
   const navigate = useNavigate();
 
   const [bookings, setBookings] = useState([]);
+  const [drivers, setDrivers] = useState([]);
+  const [selectedDriverId, setSelectedDriverId] = useState("");
   const [pricing, setPricing] = useState([]);
   const [feedbackList, setFeedbackList] = useState([]);
   const [ticketsList, setTicketsList] = useState([]);
@@ -90,10 +92,20 @@ export default function Admin() {
     }
   };
 
+  const loadDrivers = async () => {
+    try {
+      const response = await API.get("/admin/drivers");
+      setDrivers(response.data || []);
+    } catch (err) {
+      console.error("Failed to load drivers", err);
+    }
+  };
+
   useEffect(() => {
     loadBookings();
     loadPricing();
     loadSupportData();
+    loadDrivers();
   }, []);
 
   useEffect(() => {
@@ -202,6 +214,23 @@ export default function Admin() {
       await loadBookings();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to update payment status");
+    }
+  };
+
+  const assignDriver = async (bookingId) => {
+    if (!selectedDriverId) return setError("Choose a driver first.");
+    try {
+      const response = await API.patch(`/admin/bookings/${bookingId}/driver`, { driverId: Number(selectedDriverId) });
+      const driver = drivers.find((item) => String(item.id) === String(selectedDriverId));
+      setSelectedBooking((prev) => prev?.id === bookingId ? {
+        ...prev,
+        ...response.data?.booking,
+        driver_name: driver?.name || "Driver",
+      } : prev);
+      setSuccessModalMessage("Driver assigned. The ride request will appear on their dashboard.");
+      await loadBookings();
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to assign this driver.");
     }
   };
 
@@ -479,7 +508,7 @@ export default function Admin() {
                     return (
                       <tr key={booking.id} style={styles.tableBodyRow}>
                         <td style={styles.td}>
-                          <div style={styles.clickableRefText} onClick={() => { setRefundReference(""); setSelectedBooking(booking); }}>
+                          <div style={styles.clickableRefText} onClick={() => { setRefundReference(""); setSelectedDriverId(booking.assigned_driver_id ? String(booking.assigned_driver_id) : ""); setSelectedBooking(booking); }}>
                             {booking.booking_reference}
                           </div>
                           <small style={styles.subId}>ID: #{booking.id}</small>
@@ -545,7 +574,7 @@ export default function Admin() {
                             type="button"
                             className="viewButton"
                             style={styles.viewButton}
-                            onClick={() => { setRefundReference(""); setSelectedBooking(booking); }}
+                            onClick={() => { setRefundReference(""); setSelectedDriverId(booking.assigned_driver_id ? String(booking.assigned_driver_id) : ""); setSelectedBooking(booking); }}
                           >
                             Verify Details
                           </button>
@@ -1122,6 +1151,25 @@ export default function Admin() {
                   <small style={styles.modalSubLabel}>ROUTE</small>
                   <strong>{selectedBooking.from_location} → {selectedBooking.to_location}</strong>
                 </div>
+              </div>
+
+              <div style={{ marginBottom: "14px", padding: "12px 14px", borderRadius: "10px", border: "1px solid #dbe8df", background: "#f0f8f2" }}>
+                <label style={{ display: "block", marginBottom: "8px", color: "#1e4733", fontSize: "13px", fontWeight: 800 }}>
+                  Driver assignment {selectedBooking.driver_name ? `· Current: ${selectedBooking.driver_name}` : ""}
+                  <select
+                    value={selectedDriverId}
+                    onChange={(event) => setSelectedDriverId(event.target.value)}
+                    disabled={selectedBooking.status !== "confirmed" || !drivers.length}
+                    style={{ display: "block", width: "100%", marginTop: "6px", padding: "10px", border: "1px solid #cbd9ce", borderRadius: "8px", color: "#173729", background: "#fff" }}
+                  >
+                    <option value="">{drivers.length ? "Choose a driver" : "No driver accounts available"}</option>
+                    {drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name || driver.mobile || driver.email}{driver.driver_online ? " · Online" : " · Offline"}</option>)}
+                  </select>
+                </label>
+                <button type="button" className="viewButton" style={styles.viewButton} disabled={selectedBooking.status !== "confirmed" || !selectedDriverId} onClick={() => assignDriver(selectedBooking.id)}>
+                  Send ride request
+                </button>
+                {selectedBooking.status !== "confirmed" && <small style={{ display: "block", marginTop: "6px", color: "#64748b" }}>Confirm this booking before assigning a driver.</small>}
               </div>
 
               {/* PAYMENT VERIFICATION PROOF AUDIT */}

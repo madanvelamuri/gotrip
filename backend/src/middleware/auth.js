@@ -93,6 +93,16 @@ export const authorizeAdmin = (req, res, next) => {
   next();
 };
 
+export const authorizeDriver = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: "Please login first" });
+  }
+  if (req.user.role !== "driver") {
+    return res.status(403).json({ success: false, message: "Driver access required" });
+  }
+  next();
+};
+
 
 /**
  * BACKWARD COMPATIBILITY

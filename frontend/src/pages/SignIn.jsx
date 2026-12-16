@@ -49,7 +49,7 @@ export default function SignIn() {
     localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(normalizedUser));
     setSuccessMsg("Sign in successful! Redirecting...");
-    setTimeout(() => navigate("/dashboard"), 900);
+    setTimeout(() => navigate(normalizedUser.role === "driver" ? "/driver" : normalizedUser.role === "admin" ? "/admin" : "/dashboard"), 900);
   };
 
   // Sign In Handler

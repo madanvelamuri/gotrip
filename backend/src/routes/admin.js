@@ -94,6 +94,41 @@ async function notifyTicketCustomer(ticket, { subject, title, intro, includeReso
 // GET /api/admin/bookings
 // ========================================
 
+router.get("/drivers", ...adminAccess, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT id, name, email, mobile, driver_online
+      FROM public.users
+      WHERE role = 'driver'
+      ORDER BY name ASC
+    `);
+    return res.json(result.rows);
+  } catch (error) {
+    console.error("ADMIN DRIVER LIST ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to load drivers." });
+  }
+});
+
+router.patch("/bookings/:id/driver", ...adminAccess, async (req, res) => {
+  const driverId = Number(req.body?.driverId);
+  if (!Number.isInteger(driverId) || driverId < 1) return res.status(400).json({ message: "Choose a valid driver." });
+  try {
+    const result = await pool.query(`
+      UPDATE public.bookings b
+      SET assigned_driver_id = $1, driver_status = 'offered'
+      WHERE b.id = $2 AND b.status = 'confirmed'
+        AND b.driver_status NOT IN ('started', 'completed')
+        AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = $1 AND u.role = 'driver')
+      RETURNING b.*
+    `, [driverId, req.params.id]);
+    if (!result.rows.length) return res.status(409).json({ message: "Only confirmed, unfinished bookings can be assigned to a driver." });
+    return res.json({ success: true, booking: result.rows[0] });
+  } catch (error) {
+    console.error("ADMIN DRIVER ASSIGNMENT ERROR:", error.message);
+    return res.status(500).json({ message: "Unable to assign this booking." });
+  }
+});
+
 router.get("/bookings", ...adminAccess, async (req, res) => {
   try {
     await processExpiredBookings();
@@ -104,6 +139,7 @@ router.get("/bookings", ...adminAccess, async (req, res) => {
         u.name AS customer_name,
         u.email,
         u.mobile,
+        d.name AS driver_name,
         pv.id AS payment_id,
         pv.transaction_ref,
         pv.upi_id,
@@ -117,6 +153,8 @@ router.get("/bookings", ...adminAccess, async (req, res) => {
       FROM bookings b
       LEFT JOIN users u
         ON b.user_id = u.id
+      LEFT JOIN public.users d
+        ON b.assigned_driver_id = d.id
       LEFT JOIN LATERAL (
         SELECT *
         FROM payment_verifications

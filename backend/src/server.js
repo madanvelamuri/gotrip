@@ -26,6 +26,7 @@ import adminRoutes from "./routes/admin.js";
 import locationRoutes from "./routes/locations.js";
 import supportRoutes from "./routes/support.js";
 import paymentRoutes from "./routes/payments.js";
+import driverRoutes from "./routes/driver.js";
 
 // ========================================
 // INITIALIZE EXPRESS
@@ -167,6 +168,7 @@ app.use("/api/bookings", bookingRoutes);
 
 // Payment API
 app.use("/api/payments", paymentRoutes);
+app.use("/api/driver", driverRoutes);
 
 // Admin API
 app.use("/api/admin", adminRoutes);
@@ -247,6 +249,7 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("Admin routes registered");
   console.log("Location routes registered");
   console.log("Support routes registered");
+  console.log("Driver routes registered");
 
   console.log("=================================");
 
