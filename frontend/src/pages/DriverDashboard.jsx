@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, BookOpen, CarFront, FileCheck2, Headphones, LayoutDashboard, Mail, MapPin, Moon, Phone, Power, Settings, Star, UserRound, Wallet } from "lucide-react";
+import { Bell, BookOpen, CarFront, FileCheck2, Headphones, LayoutDashboard, Mail, MapPin, Moon, Phone, Power, Settings, Star, Sun, UserRound, Wallet } from "lucide-react";
 import API from "../services/api";
 import "./DriverDashboard.css";
 
@@ -46,6 +46,7 @@ export default function DriverDashboard() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [notifications, setNotifications] = useState([]);
   const [activePage, setActivePage] = useState("dashboard");
+  const [driverTheme, setDriverTheme] = useState(() => localStorage.getItem("gotrip-theme") === "dark" ? "dark" : "light");
 
   const loadDashboard = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -94,6 +95,11 @@ export default function DriverDashboard() {
   useEffect(() => { loadDocuments(); }, [loadDocuments]);
   useEffect(() => { loadHistory(); }, [loadHistory]);
   useEffect(() => { loadNotifications(); }, [loadNotifications]);
+  useEffect(() => {
+    const syncTheme = (event) => setDriverTheme(event.detail?.theme || document.documentElement.dataset.theme || "light");
+    window.addEventListener("gotrip:theme-changed", syncTheme);
+    return () => window.removeEventListener("gotrip:theme-changed", syncTheme);
+  }, []);
   useEffect(() => {
     const timer = window.setInterval(() => loadDashboard(), 15000);
     return () => window.clearInterval(timer);
@@ -208,6 +214,10 @@ export default function DriverDashboard() {
     window.location.assign("/driver/signin");
   }
 
+  function toggleDriverTheme() {
+    window.dispatchEvent(new Event("gotrip:toggle-theme"));
+  }
+
   const filteredHistory = history.filter((booking) => {
     const status = historyStatus(booking).toLowerCase();
     if (historyFilter === "completed") return status === "completed";
@@ -240,6 +250,9 @@ export default function DriverDashboard() {
             <button type="button" className={activePage === "notifications" ? "is-active" : ""} onClick={() => setActivePage("notifications")}><Bell size={17} />Notifications / Alerts{notifications.some((item) => !item.is_read) && <i aria-label="Unread notifications" />}</button>
             <button type="button" className={activePage === "settings" ? "is-active" : ""} onClick={() => setActivePage("settings")}><Settings size={17} />Settings</button>
           </nav>
+          <div className="driver-sidebar-tools">
+            <button type="button" className="driver-sidebar-theme" onClick={toggleDriverTheme}>{driverTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}{driverTheme === "dark" ? "Light mode" : "Dark mode"}</button>
+          </div>
           <p className="driver-sidebar-safety">Use this dashboard only when safely stopped.</p>
         </aside>
         <div className="driver-main">
@@ -394,7 +407,7 @@ export default function DriverDashboard() {
           </article>
           <article className="driver-settings-card">
             <div className="driver-settings-card-heading"><span className="driver-settings-icon"><Moon size={20} /></span><div><h3>Appearance</h3><p>Choose the theme that feels comfortable.</p></div></div>
-            <button type="button" className="driver-appearance-button" onClick={() => document.querySelector(".theme-mode-toggle")?.click()}><Moon size={17} />Switch light / dark mode</button>
+            <button type="button" className="driver-appearance-button" onClick={toggleDriverTheme}>{driverTheme === "dark" ? <Sun size={17} /> : <Moon size={17} />}{driverTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}</button>
           </article>
           <article className="driver-settings-card">
             <div className="driver-settings-card-heading"><span className="driver-settings-icon"><Headphones size={20} /></span><div><h3>Need help?</h3><p>Contact GoTrip Support</p></div></div>

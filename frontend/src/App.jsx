@@ -3,6 +3,7 @@ import {
   Routes,
   Route,
   Navigate,
+  useLocation,
 } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
@@ -61,6 +62,8 @@ function DriverRoute({ children }) {
 }
 
 function ThemeToggle() {
+  const location = useLocation();
+  const isDriverPage = location.pathname === "/driver";
   const [theme, setTheme] = useState(() => {
     try { return localStorage.getItem("gotrip-theme") === "dark" ? "dark" : "light"; }
     catch { return "light"; }
@@ -69,13 +72,20 @@ function ThemeToggle() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("gotrip-theme", theme); } catch { /* Theme still applies for this session. */ }
+    window.dispatchEvent(new CustomEvent("gotrip:theme-changed", { detail: { theme } }));
   }, [theme]);
+
+  useEffect(() => {
+    const toggleTheme = () => setTheme((current) => current === "dark" ? "light" : "dark");
+    window.addEventListener("gotrip:toggle-theme", toggleTheme);
+    return () => window.removeEventListener("gotrip:toggle-theme", toggleTheme);
+  }, []);
 
   const dark = theme === "dark";
   return (
     <button
       type="button"
-      className="theme-mode-toggle"
+      className={`theme-mode-toggle${isDriverPage ? " is-driver-page" : ""}`}
       onClick={() => setTheme(current => current === "dark" ? "light" : "dark")}
       aria-label={`Switch to ${dark ? "light" : "dark"} mode`}
       aria-pressed={dark}
