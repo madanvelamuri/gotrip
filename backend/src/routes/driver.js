@@ -217,14 +217,14 @@ router.patch("/bookings/:id/status", ...driverAccess, async (req, res) => {
     await client.query("BEGIN");
     const result = await client.query(`
       UPDATE public.bookings
-      SET driver_status = $1,
-          status = CASE WHEN $1 = 'completed' THEN 'completed' ELSE status END,
-          driver_completed_at = CASE WHEN $1 = 'completed' THEN CURRENT_TIMESTAMP ELSE driver_completed_at END,
-          driver_payout_status = CASE WHEN $1 = 'completed' THEN 'pending' ELSE driver_payout_status END,
-          driver_payment_method = CASE WHEN $1 = 'completed' THEN $5 ELSE driver_payment_method END,
-          driver_customer_rating = CASE WHEN $1 = 'completed' THEN $6 ELSE driver_customer_rating END
+      SET driver_status = $1::varchar,
+          status = CASE WHEN $1::varchar = 'completed'::varchar THEN 'completed'::varchar ELSE status END,
+          driver_completed_at = CASE WHEN $1::varchar = 'completed'::varchar THEN CURRENT_TIMESTAMP ELSE driver_completed_at END,
+          driver_payout_status = CASE WHEN $1::varchar = 'completed'::varchar THEN 'pending'::varchar ELSE driver_payout_status END,
+          driver_payment_method = CASE WHEN $1::varchar = 'completed'::varchar THEN $5::varchar ELSE driver_payment_method END,
+          driver_customer_rating = CASE WHEN $1::varchar = 'completed'::varchar THEN $6::smallint ELSE driver_customer_rating END
       WHERE id = $2 AND assigned_driver_id = $4
-        AND driver_status = $3 AND status = 'confirmed'
+        AND driver_status = $3::varchar AND status = 'confirmed'::varchar
       RETURNING id, booking_reference, total_fare, driver_status
     `, [nextStatus, req.params.id, allowedFrom[nextStatus], req.user.id, paymentMethod || null, Number.isInteger(customerRating) ? customerRating : null]);
     if (!result.rows.length) {
