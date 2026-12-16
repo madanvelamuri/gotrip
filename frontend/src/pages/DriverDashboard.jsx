@@ -249,10 +249,10 @@ export default function DriverDashboard() {
             <button type="button" className={activePage === "vehicle" ? "is-active" : ""} onClick={() => setActivePage("vehicle")}><CarFront size={17} />My Vehicle / Fleet</button>
             <button type="button" className={activePage === "notifications" ? "is-active" : ""} onClick={() => setActivePage("notifications")}><Bell size={17} />Notifications / Alerts{notifications.some((item) => !item.is_read) && <i aria-label="Unread notifications" />}</button>
             <button type="button" className={activePage === "settings" ? "is-active" : ""} onClick={() => setActivePage("settings")}><Settings size={17} />Settings</button>
+            <div className="driver-sidebar-tools">
+              <button type="button" className="driver-sidebar-theme" title={driverTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"} aria-label={driverTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"} onClick={toggleDriverTheme}>{driverTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}<span>{driverTheme === "dark" ? "Light" : "Dark"}</span></button>
+            </div>
           </nav>
-          <div className="driver-sidebar-tools">
-            <button type="button" className="driver-sidebar-theme" onClick={toggleDriverTheme}>{driverTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}{driverTheme === "dark" ? "Light mode" : "Dark mode"}</button>
-          </div>
           <p className="driver-sidebar-safety">Use this dashboard only when safely stopped.</p>
         </aside>
         <div className="driver-main">

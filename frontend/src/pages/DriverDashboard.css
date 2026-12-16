@@ -21,7 +21,8 @@
 .driver-sidebar-brand strong, .driver-sidebar-brand small { display: block; }
 .driver-sidebar-brand strong { font-size: 14px; }
 .driver-sidebar-brand small { margin-top: 3px; color: var(--driver-muted); font-size: 11px; }
-.driver-sidebar nav { display: grid; gap: 5px; }
+.driver-sidebar nav { display: grid; gap: 5px; scrollbar-width: none; }
+.driver-sidebar nav::-webkit-scrollbar { display: none; }
 .driver-sidebar nav button { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 10px; color: var(--driver-muted); background: transparent; font: inherit; font-size: 12px; font-weight: 750; line-height: 1.25; text-align: left; cursor: pointer; }
 .driver-sidebar nav button:hover, .driver-sidebar nav button:focus-visible, .driver-sidebar nav button.is-active { color: var(--driver-green); background: #edf7f0; outline: none; }
 .driver-sidebar nav button.is-active { box-shadow: inset 3px 0 var(--driver-green); }
@@ -258,11 +259,12 @@ html[data-theme="dark"] .driver-alert.is-error { color: #ffd3cf; background: #3a
   .driver-layout { display: block; }
   .driver-sidebar { position: static; min-height: 0; margin-bottom: 14px; padding: 9px; }
   .driver-sidebar-brand { display: none; }
-  .driver-sidebar nav { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: thin; }
+  .driver-sidebar nav { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+  .driver-sidebar nav::-webkit-scrollbar { display: none; }
   .driver-sidebar nav button { width: auto; min-width: max-content; min-height: 40px; padding: 8px; font-size: 11px; }
   .driver-sidebar nav button svg { width: 15px; }
-  .driver-sidebar-tools { display: flex; justify-content: flex-end; margin-top: 8px; padding-top: 8px; }
-  .driver-sidebar-theme { min-height: 34px; padding: 6px 10px; font-size: 11px; }
+  .driver-sidebar-tools { display: flex; flex: 0 0 auto; align-items: center; margin: 0 0 0 3px; padding: 0 0 0 7px; border-top: 0; border-left: 1px solid var(--driver-border); }
+  .driver-sidebar-theme { min-height: 34px; gap: 5px; padding: 6px 8px; font-size: 11px; }
   .driver-sidebar-safety { display: none; }
   .driver-history { padding: 12px; }
   .driver-history-meta { gap: 5px 10px; }
