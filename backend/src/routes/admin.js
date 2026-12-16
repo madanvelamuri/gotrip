@@ -16,6 +16,19 @@ const router = express.Router();
 
 const adminAccess = [authenticate, authorizeAdmin];
 
+function shortPlaceName(value) {
+  const parts = String(value || "").split(",").map((part) => part.trim()).filter(Boolean);
+  const place = parts.find((part) => !/\b(road|rd|street|st|cross|clinic|hospital|apartment|near|opposite|opp)\b/i.test(part)) || parts[0] || "Location";
+  return place.replace(/\b(urban|mandal|district|city|corporation)\b/gi, "").replace(/\s+/g, " ").trim() || "Location";
+}
+
+function formatRefundDate(value) {
+  const date = value ? new Date(value) : new Date();
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata",
+  }).format(date);
+}
+
 async function notifyBookingCustomer(booking, { subject, title, intro, statusLabel, statusValue }) {
   try {
     const result = await pool.query("SELECT email, name FROM users WHERE id = $1", [booking.user_id]);
@@ -188,6 +201,11 @@ router.patch("/bookings/:id/refund-status", ...adminAccess, async (req, res) => 
       return res.status(404).json({ message: "Payment record not found for this booking." });
     }
     const payment = paymentResult.rows[0];
+    const refundReference = String(req.body?.refundReference || "").trim();
+    if (!refundReference || refundReference.length > 100) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ message: "Enter the refund transfer UTR or reference (up to 100 characters)." });
+    }
     if (payment.refund_status !== "pending") {
       await client.query("ROLLBACK");
       return res.status(409).json({ message: "There is no pending refund to mark as processed." });
@@ -196,10 +214,11 @@ router.patch("/bookings/:id/refund-status", ...adminAccess, async (req, res) => 
       UPDATE payment_verifications
       SET refund_status = 'processed',
           refund_processed_at = CURRENT_TIMESTAMP,
+          refund_reference = $2,
           status = 'verified'
       WHERE id = $1
       RETURNING *
-    `, [payment.id]);
+    `, [payment.id, refundReference]);
     await client.query(`
       INSERT INTO notifications (user_id, title, message, is_read, created_at)
       VALUES ($1, 'Refund processed', $2, FALSE, CURRENT_TIMESTAMP)
@@ -209,12 +228,15 @@ router.patch("/bookings/:id/refund-status", ...adminAccess, async (req, res) => 
 
     const customer = customerResult.rows[0];
     const amount = Number(payment.refund_amount || payment.amount).toLocaleString("en-IN");
-    const intro = `Hi ${customer?.name || "traveller"}, GoTrip has processed your full refund of ₹${amount} to your original UPI payment method.`;
+    const processedAt = formatRefundDate(updated.rows[0].refund_processed_at);
+    const intro = `Dear ${customer?.name || "traveller"}, GoTrip has processed your full refund of ₹${amount} to your original payment method.`;
     const rows = [
       { label: "Booking reference", value: payment.booking_reference },
-      { label: "Route", value: `${payment.from_location} → ${payment.to_location}` },
+      { label: "Route", value: `${shortPlaceName(payment.from_location)} → ${shortPlaceName(payment.to_location)}` },
       { label: "Refund amount", value: `₹${amount}` },
       { label: "Refund status", value: "Processed" },
+      { label: "Refund date", value: processedAt },
+      { label: "Refund ID / UTR", value: refundReference },
     ];
     const note = "The refund transfer has been marked processed by GoTrip. Your UPI or bank provider may take 3–5 business days to display the credit. Please contact us if it has not arrived after that period.";
     if (customer?.email) {

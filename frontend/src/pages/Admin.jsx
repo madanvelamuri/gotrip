@@ -22,6 +22,7 @@ export default function Admin() {
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [paymentProof, setPaymentProof] = useState(null);
   const [loadingProof, setLoadingProof] = useState(false);
+  const [refundReference, setRefundReference] = useState("");
 
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [resolutionText, setResolutionText] = useState("");
@@ -170,14 +171,21 @@ export default function Admin() {
   };
 
   const updateRefundStatus = async (bookingId) => {
+    if (!refundReference.trim()) {
+      setError("Enter the refund transfer UTR or reference before marking it processed.");
+      return;
+    }
     try {
-      const response = await API.patch(`/admin/bookings/${bookingId}/refund-status`);
+      const response = await API.patch(`/admin/bookings/${bookingId}/refund-status`, {
+        refundReference: refundReference.trim(),
+      });
       setPaymentProof((prev) => prev ? { ...prev, ...response.data?.payment } : prev);
       setSelectedBooking((prev) => prev?.id === bookingId ? {
         ...prev,
         payment_status: response.data?.payment?.status || "verified",
         refund_status: "processed",
-        refund_processed_at: response.data?.payment?.refund_processed_at || new Date().toISOString()
+        refund_processed_at: response.data?.payment?.refund_processed_at || new Date().toISOString(),
+        refund_reference: response.data?.payment?.refund_reference || refundReference.trim(),
       } : prev);
       setSuccessModalMessage("Refund marked processed. The customer has been emailed.");
       await loadBookings();
@@ -311,6 +319,7 @@ export default function Admin() {
     ? "verified"
     : paymentProof?.status || selectedBooking?.payment_status || "pending";
   const effectiveRefundAmount = paymentProof?.refund_amount || selectedBooking?.refund_amount;
+  const effectiveRefundReference = paymentProof?.refund_reference || selectedBooking?.refund_reference;
 
   return (
     <div className="admin-page has-sidebar" style={styles.adminPage}>
@@ -470,7 +479,7 @@ export default function Admin() {
                     return (
                       <tr key={booking.id} style={styles.tableBodyRow}>
                         <td style={styles.td}>
-                          <div style={styles.clickableRefText} onClick={() => setSelectedBooking(booking)}>
+                          <div style={styles.clickableRefText} onClick={() => { setRefundReference(""); setSelectedBooking(booking); }}>
                             {booking.booking_reference}
                           </div>
                           <small style={styles.subId}>ID: #{booking.id}</small>
@@ -536,7 +545,7 @@ export default function Admin() {
                             type="button"
                             className="viewButton"
                             style={styles.viewButton}
-                            onClick={() => setSelectedBooking(booking)}
+                            onClick={() => { setRefundReference(""); setSelectedBooking(booking); }}
                           >
                             Verify Details
                           </button>
@@ -1160,17 +1169,31 @@ export default function Admin() {
                         {effectiveRefundStatus === "pending" ? (
                           <>
                             <p style={{ margin: "6px 0 10px", fontSize: "12px", color: "#7c2d12" }}>Transfer the refund to the customer’s original UPI payment first. Then mark it processed to email the customer.</p>
-                            <button type="button" className="viewButton" style={styles.viewButton} onClick={() => updateRefundStatus(selectedBooking.id)}>Mark refund processed</button>
+                            <label style={{ display: "block", marginBottom: "8px", color: "#334155", fontSize: "12px", fontWeight: 700 }}>
+                              Refund transfer UTR / reference
+                              <input
+                                type="text"
+                                value={refundReference}
+                                onChange={(event) => setRefundReference(event.target.value)}
+                                placeholder="Enter the UTR from your refund transfer"
+                                maxLength={100}
+                                style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: "5px", padding: "9px 10px", border: "1px solid #cbd5e1", borderRadius: "7px", color: "#17251f", background: "#fff" }}
+                              />
+                            </label>
+                            <button type="button" className="viewButton" style={styles.viewButton} disabled={!refundReference.trim()} onClick={() => updateRefundStatus(selectedBooking.id)}>Mark refund processed</button>
                           </>
                         ) : (
-                          <small style={{ display: "block", marginTop: "4px", color: "#166534" }}>The customer was notified that the refund was processed.</small>
+                          <small style={{ display: "block", marginTop: "4px", color: "#166534" }}>
+                            Refund date: {selectedBooking.refund_processed_at ? formatDateTime(selectedBooking.refund_processed_at) : "Recorded"}
+                            {effectiveRefundReference ? ` · Refund UTR: ${effectiveRefundReference}` : ""}. The customer was notified.
+                          </small>
                         )}
                       </div>
                     )}
                   </div>
                 ) : (
                   <p style={{ fontSize: "13px", color: "#dc2626", margin: 0 }}>
-                    No advance payment is required for this booking.
+                    No payment was collected for this booking, so no refund is due.
                   </p>
                 )}
               </div>

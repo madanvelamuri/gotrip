@@ -109,7 +109,9 @@ async function processExpiredBookingsOnce() {
     const note = wasPending
       ? (booking.refund_queued
           ? "We’ve queued a full refund of your submitted advance to the original UPI payment. Our billing team must complete the UPI transfer; we’ll email you when it has been processed. We’re sorry for the inconvenience and appreciate your understanding."
-          : "If you were charged for this booking, please reply to this email or contact GoTrip support and we’ll check it promptly. We’re sorry for the inconvenience.")
+          : Number(booking.payment_amount || 0) > 0
+            ? "A payment is recorded for this booking, but we could not queue its refund automatically. Please contact GoTrip Support so we can review it promptly. We’re sorry for the inconvenience."
+            : "No payment was collected for this booking, so no refund is due. If you believe a payment was taken, please contact GoTrip Support and we’ll check it promptly.")
       : "We hope you had a pleasant journey. Thank you for choosing GoTrip.";
     const text = renderNoticeText({ intro, rows, note });
     if (booking.email) {
